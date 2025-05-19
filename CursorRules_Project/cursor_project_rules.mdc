@@ -1,0 +1,148 @@
+---
+description: Apply these rules when creating the project
+globs:
+alwaysApply: true
+---
+## Project Overview
+
+*   **Type:** cursor_project_rules
+*   **Description:** I want to build a browser extension for everyday event-goers (e.g., sports fans and concert lovers) to find the best ticket prices and uncover hidden fees. This plugin helps users save money, track price drops, and understand the real cost of event tickets—all through a conversational AI assistant embedded in the browser.
+*   **Primary Goal:** Deliver a trusted, real-time browser extension that detects hidden fees, compares ticket prices across major platforms, and engages users with a context-aware conversational AI assistant to empower informed purchasing decisions.
+
+## Project Structure
+
+### Framework-Specific Routing
+
+*   **Directory Rules:**
+
+    *   Browser extensions built on Manifest V3 follow a structured file layout including background scripts, content scripts, popup UIs, and a manifest file. This structure typically includes directories like `background/`, `content/`, and `popup/`.
+    *   Example 1: Chrome/Edge extensions use a background script (`background.js`), popup UI (`popup.html` and `popup.js`), and content scripts (`content.js`).
+    *   Example 2: Firefox and Safari extensions mirror these conventions with minor API adaptations.
+
+### Core Directories
+
+*   **Versioned Structure:** The following directories form the core structure for our Manifest V3 extension:
+
+    *   `popup/`: Contains the UI components for the extension's interactive pop-up chat interface and dashboard views.
+    *   `background/`: Hosts event-driven background scripts essential for managing extension logic, notifications, and API calls.
+    *   `content/`: Includes scripts that interact directly with ticketing pages to detect prices and hidden fees.
+    *   `assets/`: Stores design resources such as icons, fonts (e.g., Red Hat Display, Paytone One), and style sheets following the provided color palette.
+
+### Key Files
+
+*   **Stack-Versioned Patterns:**
+
+    *   `manifest.json`: The core configuration file defining the extension's permissions, background scripts, content scripts, and UI pages for Manifest V3.
+    *   `popup/popup.html`: The main HTML file for the interactive chat assistant and dashboard interface.
+    *   `background/background.js`: Handles background processes, event listeners, and integration with browser APIs for notifications and sync.
+    *   `content/content.js`: Executes on ticketing pages to extract pricing and fee details using tailored detection logic.
+
+## Tech Stack Rules
+
+*   **Version Enforcement:**
+
+    *   `javascript@ES6`: Ensure usage of modern JavaScript standards for cleaner, modular, and maintainable code.
+    *   `typescript@latest`: Where applicable, enforce type safety and clear interface definitions for improved code robustness.
+    *   `manifest_v3`: Adhere strictly to Manifest V3 guidelines for browser extensions, ensuring proper permissions and event-driven background processes.
+    *   `supabase@latest`: Use Supabase's PostgreSQL features with built-in authentication and real-time listeners while enforcing row-level security.
+    *   `chrome_api_notifications@manifest_v3`: Utilize Chrome's Notifications API for in-browser alerts with a focus on minimal performance impact.
+
+## PRD Compliance
+
+*   **Non-Negotiable:**
+
+    *   "Tailored parsing logic for high-priority ticketing platforms (SeatGeek, LiveNation, Ticketmaster, StubHub, Vivid Seats) with a fallback general detection mechanism" – This mandates that hidden fee detection must initially focus on these priority sites and reliably extract service, delivery, and processing fee details.
+
+## App Flow Integration
+
+*   **Stack-Aligned Flow:**
+
+    *   Example: "Browser Extension Auth Flow → Clicking the floating TruFare button triggers a popup (popup/popup.html) that integrates with Google Sign-In and dynamically loads context-aware ticket and fee data via content scripts."
+
+## Best Practices
+
+*   javascript
+
+    *   Write modular, reusable code using ES6+ features.
+    *   Prefer promises and async/await for clearer asynchronous handling.
+    *   Ensure cross-browser compatibility by testing on Chrome, Edge, Firefox, and Safari.
+
+*   typescript
+
+    *   Enforce strong typing to minimize runtime errors.
+    *   Utilize interfaces and type definitions for API responses and UI components.
+    *   Integrate with modern build tools (e.g., Webpack, Vite) for optimal type checking and compilation.
+
+*   Test Coverage
+
+    *   Include appropriate unit tests for new or modified core logic.
+    *   Aim for sufficient test coverage to ensure reliability and catch regressions.
+
+*   Error Handling
+
+    *   Implement robust error handling to gracefully manage unexpected situations.
+    *   Utilize logging where necessary to aid in debugging and monitoring.
+
+*   manifest_v3
+
+    *   Use event-driven background scripts to minimize persistent listeners and resource usage.
+    *   Clearly define permissions needed for notifications, content scripts, and API calls in the manifest.
+    *   Follow best practices for security, including content script isolation and proper use of CSP (Content Security Policy).
+
+*   supabase
+
+    *   Leverage row-level security to protect sensitive user data.
+    *   Use real-time listeners sparingly and optimize queries for performance.
+    *   Ensure API keys and service roles remain secure by not exposing them in client-side code.
+
+*   localStorage
+
+    *   Minimize usage to only essential data for MVP features.
+    *   Ensure synchronization with backend data sources where possible.
+    *   Validate and sanitize all data stored or retrieved to prevent corruption.
+
+*   google_sign_in & oauth_2_0
+
+    *   Follow OAuth 2.0 protocols rigorously to secure user authentication.
+    *   Use official SDKs for integrating Google Sign-In to ensure security and reliability.
+    *   Store authentication tokens securely and refresh them appropriately.
+
+*   chrome_api_notifications
+
+    *   Adhere to best practices for permission requests to avoid unnecessary overhead.
+    *   Use native browser notifications for real-time alerts with concise messaging.
+    *   Ensure notifications are dismissible and respect user preferences for frequency.
+
+*   red_hat_display & paytone_one
+
+    *   Maintain design consistency by applying the correct font weights and sizes across all UI components.
+    *   Use these fonts to emphasize key information (e.g., savings amounts, alert messages) and maintain brand identity.
+    *   Ensure fonts are loaded efficiently to avoid impacting page load times.
+
+## Rules
+
+*   Derive folder/file patterns **directly** from tech stack documentation and framework versions.
+*   If Manifest V3 is used: Enforce a strict separation between background, popup, and content scripts.
+*   Maintain consistency in naming conventions and code structure as defined in the tech stack guidelines.
+*   Avoid mixing incompatible patterns (e.g., mixing legacy API usage with Manifest V3 requirements).
+
+## Rules Metrics
+
+Before starting the project development, create a metrics file in the root of the project called
+
+`cursor_metrics.md`.
+
+### Instructions:
+
+*   Each time a cursor rule is used as context, update `cursor_metrics.md`.
+*   Use the following format for `cursor_metrics.md:`
+
+# Rules Metrics
+
+## Usage
+
+The number of times rules is used as context
+
+*   rule-name.mdc: 5
+*   another-rule.mdc: 2
+*   ...other rules

@@ -1,0 +1,32 @@
+# Ignore environment variables file for the backend
+backend/.env
+
+# Ignore Node.js modules folder for the backend
+backend/node_modules/
+
+# Cursor specific files
+.cursor/
+
+# OS generated files
+.DS_Store
+*.swp
+*~
+._*
+
+# Log files
+*.log
+
+# Build output
+extension/dist/
+backend/dist/
+
+# NPM debug files
+npm-debug.log*
+npm-debug.*
+
+# Yarn debug files
+yarn-debug.log*
+yarn-error.log*
+
+# VSCode settings
+.vscode/ 

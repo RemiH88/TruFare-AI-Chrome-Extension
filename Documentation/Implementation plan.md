@@ -1,0 +1,379 @@
+TruFare Extension v1: Proactive & Preventative Implementation Plan (Revised)
+
+This document outlines the step-by-step implementation plan for building the TruFare browser extension from scratch. It is designed for a Version 1 release, heavily incorporating lessons learned from previous development cycles to proactively prevent known issues and ensure a smoother development process.
+
+Core Principles for This V1 Plan:
+
+- Prevent Known Errors: Explicitly address common past issues (bundling errors, context invalidation, inconsistent state, API misconfigurations) within relevant steps.
+- Early & Incremental Testing: Mandate testing of small, isolated units, especially for inter-component communication and shared modules, before full feature integration.
+- Clear Data Contracts: Define and validate data structures for messages and API payloads early.
+- Robust Configuration: Emphasize correct and validated setup for environment variables and external services from the outset.
+- Modular & Decoupled Design: Reinforce this to isolate potential problems.
+- Accessibility: Incorporate basic accessibility checks throughout UI development.
+
+** Phase 1: Solid Project Foundation & Core Backend Setup
+Goal: Establish a meticulously configured development environment, robust project structure, core backend services with validated configurations, and an initial, well-tested database schema. This phase is critical for preventing downstream issues.
+
+1. Environment Setup & Pre-validation:
+
+Action: Verify Node.js (v20.2.1 or specified) and Python (v3.11.4 or specified) installations.
+Action: Initialize the project directory. Create a root README.md.
+Status: Done
+Summary: Node.js (v20.19.0) and Python (v3.12.9) versions verified.
+Project directory initialized, and a root README.md created.
+Reference: (PRD: Project Setup, Overview; Tech Stack: Core Tools)
+
+
+2. Cursor IDE Integration (Optional but Recommended):
+
+Action: Create cursor_metrics.md and .cursor directory.
+Action: Configure .cursor/mcp.json for Supabase.
+Pre-emptive Check: Verify the MCP connection string format and ensure the Supabase server is accessible before relying on MCP in Cursor.
+Status: Done
+Summary: Created cursor_metrics.md, .cursor directory, and a placeholder .cursor/mcp.json for Supabase configuration.
+Reference: (Tools: Cursor; Tech Stack: Supabase Configuration)
+
+3. Directory Structure Initialization:
+
+Action: Create /extension and /backend.
+Status: Done
+Summary: Created /extension and /backend directories in the project root.
+Reference: (PRD: Architecture)
+
+
+4. Supabase Project Setup & Initial Schema:
+
+a. Action: Set up a new Supabase project.
+Status: Done
+Summary: User has successfully created a new Supabase project through the Supabase dashboard.
+
+b. Action: Create tables: users, events, notifications, conversations, price_alerts.
+Schema Pre-emptive Check: Ensure all initially anticipated columns for events (e.g., original_price, total_price, source_platform, ticket_url, venue) are defined now to prevent later API errors due to missing columns.
+Status: Done
+Summary: Created tables (profiles, events, notifications, conversations, price_alerts) using a SQL script in Supabase SQL Editor. Schema includes pre-emptive checks.
+
+c. Action: Implement Row-Level Security (RLS) policies.
+Status: Done
+Summary: Enabled RLS and applied policies (SELECT, INSERT, UPDATE, DELETE for user's own data) to profiles, events, notifications, conversations, and price_alerts tables using a SQL script.
+RLS Pre-emptive Test: Test RLS policies thoroughly with mock queries representing different user roles and operations immediately after creation.
+Status: Done
+Summary: RLS policies for SELECT (preventing User B from seeing User A's data) and INSERT (preventing User B from creating data for User A) confirmed working correctly for the 'events' table using SQL Editor with SET ROLE and JWT impersonation.
+
+d. Create a test user in Supabase Auth. 
+Status: Done
+Summary: Two test users (e.g., testuser1@example.com, testuser2@example.com) created in Supabase Auth for RLS testing.
+Document when to use supabaseAdmin client in backend services for operations requiring elevated privileges.
+Status: Done
+Summary: Documented guidelines for using the standard (user context) Supabase client vs. the supabaseAdmin (service role) client in `backend/README.md`.
+Reference: (PRD: Data Storage; Tech Stack: Supabase)
+
+
+5. Credential Management & Environment Configuration:
+
+a. Action: Create CREDENTIALS_REQUIREMENTS_PROACTIVE.md.
+Status: Done
+Summary: Created `CREDENTIALS_REQUIREMENTS_PROACTIVE.md` in the project root with a template outlining necessary credentials (Supabase, JWT, Google OAuth, OpenAI) and management principles.
+
+b. Action: Create /backend/.env and populate.
+Env Var Pre-emptive Strategy:
+Implement dotenv preloading (e.g., via nodemon.json execMap or -r dotenv/config in npm scripts) from the very beginning.
+Validate Env Var Loading: Add a simple startup script or test that explicitly checks if critical environment variables (e.g., SUPABASE_URL, SUPABASE_ANON_KEY, JWT_SECRET) are loaded correctly before any service depends on them.
+Use consistent and clear naming for all environment variables (e.g., stick to JWT_SECRET if that's what your auth logic expects).
+Status: Done
+Summary: Created /backend/.env with placeholder values. Implemented dotenv preloading via nodemon.json and package.json scripts. Added backend/utils/validateEnv.js and integrated it into backend/index.js for env var validation.
+
+c. Action: Add credential files to .gitignore.
+Status: Done
+Summary: Created a .gitignore file in the project root. Added backend/.env, backend/node_modules/, and other common patterns to ensure sensitive files and unnecessary directories are not committed to version control.
+Reference: (Original Phase 3.5)
+
+6. Basic Backend API Endpoints & Configuration:
+
+a. Action: Create backend/config/supabase.js for Supabase client.
+
+b. Action: Implement initial API endpoints (POST /api/events, GET /api/dashboard/summary, placeholders for auth).
+API Pre-emptive Measure: Implement consistent error handling middleware for all API routes from the start. Define standard API response structures.
+Status: Done
+Summary: Created backend/config/supabase.js with Supabase client initialization (standard and admin). Installed @supabase/supabase-js. Created placeholder routes (events, dashboard, auth) in backend/routes/ and integrated them into backend/index.js under /api. Implemented error handling middleware (backend/middleware/errorHandler.js) with a standard response formatter and added it to the main app.
+Reference: (PRD: Real-Time Alerts; Tech Stack: Supabase)
+
+
+**Phase 2: Core Extension Shell & Foundational UI with Module Strategy
+Goal: Develop the manifest, content scripts, and basic UI shells, with a critical focus on establishing a reliable strategy for shared JavaScript modules and inter-component communication early on.
+
+1. Manifest File Creation (Manifest V3):
+
+a. Action: Create /extension/manifest.json with necessary permissions (scripting, activeTab, storage, notifications, identity, oauth2 config).
+Status: To Do
+Reference: (PRD: Browser Extension)
+Webpack/Bundling Configuration & Shared Module Strategy:
+
+b. Action: Set up webpack.config.js (or other bundler).
+Critical Pre-emptive Measure for TypeError: i is not a constructor (and similar bundling issues):
+Define and Test Shared Module Strategy: Before building extensive components, design, implement, and rigorously test how shared JavaScript modules (like the future EventModel.js) will be bundled and made accessible across different contexts (content scripts, background script, UI component scripts like dashboard/chat). Ensure various import/export scenarios are tested.
+Create a Proof-of-Concept (PoC): Build a minimal PoC with a simple shared module and ensure it can be imported and used without errors in both a content script and a background script context. This validates the bundling strategy early.
+Ensure consistent ES Module (import/export) patterns are used across all shared code and dependent scripts.
+Status: To Do
+Content Script Setup & Messaging Contract:
+
+c. Action: Create /extension/scripts/contentScript.js. Logic for floating button injection and placeholder platform detection.
+Pre-emptive Messaging Design: Define a clear, simple, and versioned contract for messages between contentScript.js and background.js (e.g., message types, payload structures). Document this.
+Status: To Do
+Floating Button, Chat UI Shell, Dashboard UI Shell:
+
+d. Action: Create basic component files (e.g., /extension/components/floatingButton.js, chatInterface.js, /extension/dashboard/dashboard.html, dashboard.js).
+Focus: Keep these as simple shells initially. Complex logic will be added after core communication and module sharing is proven.
+
+e. Action: Incorporate basic accessibility checks (e.g., keyboard navigation, ARIA attributes for custom controls) during UI component creation.
+Status: To Do
+
+2. Initial Validation (Focus on Core Mechanics):
+
+a. Action: Load unpacked extension.
+b. Action: Verify floating button injection.
+c. Action: Test the shared module PoC: Confirm no console errors related to module loading/instantiation across different extension contexts.
+d. Action: Test basic message passing: Send a simple message from content script to background and log reception.
+Status: To Do
+
+
+**Phase 3: Robust Authentication Implementation
+Goal: Integrate Google Sign-In with a strong emphasis on reliable auth state synchronization across the extension to prevent "Extension context invalidated" errors and inconsistent UI.
+
+1. Configure Google Cloud & Supabase Auth Provider:
+
+a. Action: Ensure correct Redirect URIs in Google Console and Supabase.
+Status: To Do
+Backend Authentication Logic:
+
+b. Action: Implement /backend/auth/googleAuth.js (or auth routes).
+Pre-emptive Auth Logic Check: Ensure JWT_SECRET (or Supabase's JWT strategy) is correctly and consistently used for token validation. Test token verification logic in isolation.
+Status: To Do
+Frontend Authentication Flow (chrome.identity):
+
+c. Action: Implement Sign-In UI and chrome.identity flow.
+Status: To Do
+
+
+2. Secure Token Management & State Synchronization Strategy:
+
+a. Action: Use chrome.storage.local for storing trufareAuthStatus object.
+
+
+3. Critical Pre-emptive Measures for "Context Invalidated" & State Issues:
+Design a Simple & Robust Sync Mechanism: The background script should be the primary owner/updater of trufareAuthStatus in chrome.storage.local. UI components (dashboard, chat) should listen to chrome.storage.onChanged events for this key or fetch it on load.
+Minimize Cross-Context Dependencies: UI components should rely on their own cached state (read from storage) for rendering decisions as much as possible, rather than complex real-time messaging for every state check, to reduce chances of hitting an invalidated context.
+
+4. Graceful Handling: Implement checks for chrome.runtime.lastError after messaging calls, especially when contexts might be closing (e.g., popup closing). UI components should gracefully handle scenarios where the background script might be temporarily unavailable when fetching initial state (e.g., default to "loading" or "undetermined" auth state).
+
+Lifecycle Management: Be mindful of extension component lifecycles (e.g., background script can be active/inactive, popups/sidebars open/close).
+Status: To Do
+
+
+5. Authentication Testing (Focus on Robustness):
+
+a. Action: Test Sign-In/Out flows.
+
+b. Action: Rigorously test auth state consistency:
+Open dashboard, sign in. Verify dashboard updates.
+Open a page with content script, trigger chat UI. Verify chat UI shows correct auth state.
+Sign out from dashboard. Verify chat UI and other components reflect this.
+Restart browser/extension and check if auth state is correctly restored/handled, including graceful handling if background script is initially inactive.
+Status: To Do
+
+
+**Phase 4: Core Data Extraction & Reliable Backend Integration
+Goal: Implement initial, reliable data extraction (basePrice, totalPrice) and ensure a solid, well-tested integration with the backend, preventing data mapping or API call issues.
+
+1. EventModel.js Implementation & Testing:
+
+a. Action: Create /extension/scripts/models/EventModel.js focusing on basePrice, totalPrice, source_platform, etc. Include calculateFeePercentage()/getFeeCategory() method shells.
+Pre-emptive Test: Immediately test EventModel.js instantiation and basic method calls within the context of the validated bundling strategy (from Phase 2.2). Create a dummy extraction strategy that uses it and ensure no errors.
+Background Script (background.js) Message Handling & API Forwarding:
+
+b. Action: Add listeners for EXTRACTION_RESULT. Forward data to POST /api/events.
+Data Mapping Pre-check: Map extracted basePrice to original_price and totalPrice to total_price in the payload. Double-check field names against backend expectations.
+Error Handling: Implement robust error handling for API calls (network errors, non-2xx responses) and log useful information.
+Basic Extraction Strategies & Initial Platform Focus:
+
+c. Action: Implement BasicTicketStrategy.js. Start with one major platform (e.g., SeatGeek) focusing only on basePrice and totalPrice.
+Unit Test Extractors: Write small unit tests for any regex or complex DOM selection logic within strategies before testing in a live browser.
+Consideration: Plan for a small, automated smoke test (if feasible post-V1) to periodically check basic selector validity on key platforms due to their brittle nature.
+
+
+2. Backend API (POST /api/events) Enhancements & Validation:
+
+a. Action: In eventRoutes.js, ensure the endpoint handles saving all fields correctly.
+Data Validation Pre-check: Implement basic validation on the backend for incoming event data (e.g., check if original_price and total_price are valid numbers).
+RLS Check: Confirm RLS policies allow inserts from the authenticated user context or use supabaseAdmin appropriately and document this.
+Initial Extraction and Tracking Validation:
+
+b. Action: Test end-to-end: extract from a test page, verify background script processing, check API call in network tools, confirm data in Supabase events table with correct original_price and total_price.
+
+Status: To Do
+
+
+**Phase 5: Dashboard Implementation with Validated Data Flow
+Goal: Develop a functional dashboard displaying tracked events and total savings, with a focus on verifying the data pipeline from backend to UI.
+
+1. Dashboard Data Fetching (GET /api/dashboard/summary):
+
+a. Action: Implement the backend endpoint to fetch original_price, total_price.
+Pre-emptive Test: Test this endpoint in isolation (e.g., with Postman or curl) with mock data in the database to ensure it returns the correct data structure before frontend integration.
+Dashboard UI (dashboard.js) Data Handling:
+
+b. Action: Fetch from GET /api/dashboard/summary. Display events. Calculate "Total Savings" (sum(total_price - original_price)), ensuring clear definition and handling of edge cases (e.g., no events).
+Pre-emptive UI Logic: Handle cases where no events are found, or API calls fail, by showing appropriate messages to the user.
+Action: Incorporate basic accessibility checks for the dashboard UI.
+Dashboard Functionality Validation:
+
+c. Action: Confirm data loads. Verify "Total Savings." Test persistence. Test responsiveness.
+Data Flow Validation: Critically examine the data at each step: Supabase -> Backend API response -> dashboard.js fetched data -> Rendered UI. Ensure consistency.
+
+Status: To Do
+
+
+**Phase 6: Advanced "Honey-Inspired" Extraction Engine (Iterative Build)
+Goal: Incrementally build a more sophisticated extraction architecture, testing each component thoroughly, especially API strategies which were previously problematic.
+
+1. Modular Architecture & Strategy Pattern:
+
+a. Action: Refactor extraction logic into a plugin system using an ExtractionStrategy.js interface.
+Pre-emptive Focus: Ensure the EventModel.js is seamlessly integrated and tested with this new architecture from the start.
+
+
+2. Selector-Based and Pattern-Based Strategies:
+
+a. Action: Implement and unit-test these strategies. For PatternTicketStrategy (e.g., for SeatGeek URL params), ensure URL parsing logic is robust and unit-tested.
+
+3. Official API Integration Strategies (SeatGeekApiStrategy.js, etc.):
+
+a. Action: Develop backend API clients (/backend/api_clients/). Ensure consistent error handling, rate limiting considerations, and secure API key management. Create frontend strategies.
+
+b. Critical Pre-emptive Measure for API Strategy TypeError:
+
+c. Re-validate the Webpack/bundling configuration specifically for these more complex strategies that might have their own dependencies or interact with EventModel.
+Test instantiation and basic operation of an API strategy in a content script context with mock backend responses before full end-to-end testing. This helps isolate if the issue is bundling, the strategy logic, or the backend client.
+
+4. Platform-Specific Extraction Testing & Refinement:
+
+a. Action: Incrementally add and test support for each platform, focusing on accurate basePrice and totalPrice.
+
+Status: To Do
+
+
+**Phase 7: AI Conversational Assistant with Reliable UI Updates
+Goal: Implement the AI assistant, focusing on a dependable message flow and UI update mechanism to avoid the "AI: Thinking..." stuck issue.
+
+1. Backend for AI Assistant (OpenAI GPT-4 Turbo):
+
+a. Action: Create backend API (/api/ai/chat) to handle OpenAI calls.
+Pre-emptive Test: Test this backend endpoint in isolation with mock requests to ensure it correctly communicates with OpenAI and formats responses.
+
+2.Frontend-Backend Communication for AI:
+
+a. Action: Implement message flow: chatInterface.js -> background.js -> Backend AI endpoint -> background.js -> chatInterface.js.
+Pre-emptive Messaging Test: Test this entire flow with MOCK AI responses from the backend before integrating live OpenAI calls. This isolates messaging/UI update issues from potential LLM API issues.
+
+3. Displaying AI Responses in Chat UI:
+
+a. Critical Pre-emptive Measure for UI Update Failures:
+
+b. Simplify DOM Updates: Ensure chatInterface.js uses a clear, simple, and reliable method to update its own DOM with AI responses. Avoid complex manipulations that might be prone to timing or context issues.
+State Management within Chat UI: The chat UI component should manage its own "loading/thinking" state, providing clear feedback during LLM processing and handling potential timeouts or API errors gracefully.
+
+c. Verify handleAiResponseInDOM (or similar): Step-through debug this function carefully during the mock response testing phase. Ensure DOM selectors are always valid.
+
+
+4. AI Interaction Testing:
+
+a. Action: Test with mock responses first, then with live AI. Focus on verifying UI updates promptly and handling various response latencies.
+
+
+5. UI/UX Refinement for Interactive Elements:
+
+Goal: Enhance the visual appeal, user experience, and accessibility of core interactive components.
+
+Actions:
+
+a. Floating Button Polish:
+- Implement subtle animations or visual feedback on hover/click.
+- Review and refine background/appearance for optimal visibility and aesthetics across different websites.
+
+b. AI Assistant Chat UI Enhancements:
+- Improve overall styling, typography, and layout for readability and ease of use.
+- Consider adding message bubble animations or typing indicators.
+
+c. Dashboard Review & Polish (Optional):
+- Review the dashboard's UI in conjunction with the AI assistant.
+- Implement minor stylistic improvements for consistency and polish if deemed necessary after core AI features are functional.
+- Pre-emptive Measure: Ensure any new animations or styling changes do not negatively impact performance or accessibility. Test across different screen sizes if applicable and conduct basic accessibility checks (keyboard navigation, contrast, ARIA attributes).
+
+Status: To Do
+
+
+**Phase 8: Simplified Fee Categorization & UI/Data Consistency
+Goal: Implement fee categorization (Low/Medium/High) ensuring data consistency from backend calculation to frontend display, and clear user understanding.
+
+1. Define Categories & Calculation Logic: Finalize thresholds (<15%, 15-25%, >25%). Ensure categories are clearly explained to users if customer-facing.
+
+2. Update EventModel.js: Ensure calculateFeePercentage()/getFeeCategory() are correct.
+
+3. Modify Backend API (GET /api/dashboard/summary):
+
+Action: Calculate feePercentage and feeCategory here.
+Pre-emptive Calculation Test: Add unit tests for this calculation logic on the backend.
+
+4. Refactor Frontend UI (Dashboard & Chat):
+
+Action: Display category badges. AI uses categories in responses.
+Action: Incorporate basic accessibility checks for category display.
+Data Consistency Check: Explicitly verify that the category displayed in the UI matches what is expected based on basePrice, totalPrice, and the backend calculation logic.
+
+
+**Phase 9: Comprehensive V1 Testing & Validation
+Goal: Thorough end-to-end testing of all V1 features, focusing on stability, data integrity, performance, accessibility, and the solutions to previously identified problems.
+
+1. Full Authentication Testing: Re-verify robustness across all scenarios.
+
+2. Dashboard Functionality (with Fee Categories): Test accuracy and UI.
+
+3. Extraction Engine Validation: Test basePrice/totalPrice accuracy on all V1 supported platforms.
+
+4. AI Assistant Validation: Test response accuracy and UI reliability.
+
+5. Error Handling, Edge Cases, and Stability: Focus on scenarios that previously caused "context invalidated" or bundling errors.
+
+6. Performance Testing: Assess content script impact on page load and interaction, and dashboard responsiveness with increasing data.
+
+7. Accessibility Review: Conduct a final accessibility review of all UI components (keyboard navigation, screen reader compatibility at a basic level, color contrast).
+
+
+**Phase 10: V1 Deployment
+Goal: Package and deploy a stable V1 of the extension.
+
+1. Extension Packaging, Backend Deployment, Environment Vars for Prod.
+
+a. Action 1.1 (Secure Frontend Keys): Implement build-time injection for frontend Supabase credentials (SUPABASE_URL, SUPABASE_ANON_KEY) using Webpack (e.g., DefinePlugin or dotenv-webpack). Remove hardcoded keys from source files like popup.js. Ensure production keys are managed securely via environment variables (e.g., in deployment environment or a .env file excluded from version control) and not committed to the repository.
+
+Status: To Do
+
+b. Action 1.2 (Packaging & Deployment): Finalize packaging of the extension for the target store/distribution. Ensure all manifest permissions adhere to the principle of least privilege. Deploy the backend API to the production environment. Configure all necessary production environment variables for both frontend build and backend runtime.
+
+
+2. Final Pre-Launch Validation on Production Environment.
+
+3. Review Onboarding/First-Use Experience: Ensure the initial user experience, especially around authentication and understanding features, is clear.
+
+Status: To Do
+
+**Phase 11: V1 Maintenance & Future Update Planning
+Goal: Plan for maintaining V1 and collecting feedback for V2.
+
+1. Monitoring (Basic for V1): Keep an eye on Supabase logs and any basic error reporting. Consider setting up more formal error tracking for V2.
+
+2. User Feedback Channel: Establish a simple way for early users to report issues.
+
+3. Plan for V1.1 (Bug Fixes) and V2 (New Features): Include consideration for potential backend scalability if user numbers grow.
+
+4. Review Legal/Privacy Requirements: Ensure compliance with any relevant data privacy regulations and clearly communicate this to users (e.g., privacy policy).
+This more detailed and pre-emptive plan should serve as a much stronger guide to developing TruFare v1 while actively working to avoid the frustrations of the past development cycle.

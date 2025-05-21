@@ -1,0 +1,56 @@
+{
+  "manifest_version": 3,
+  "name": "TruFare AI",
+  "version": "1.0",
+  "description": "A browser extension to help users find the best ticket prices and understand fee structures.",
+  "permissions": [
+    "scripting",
+    "activeTab",
+    "storage",
+    "notifications",
+    "identity"
+  ],
+  "oauth2": {
+    "client_id": "YOUR_GOOGLE_CLIENT_ID.apps.googleusercontent.com",
+    "scopes": [
+      "https_://www.googleapis.com/auth/userinfo.email",
+      "https_://www.googleapis.com/auth/userinfo.profile"
+    ]
+  },
+  "action": {
+    "default_popup": "dashboard/dashboard.html",
+    "default_icon": {
+      "48": "logos/icon48.png"
+    }
+  },
+  "icons": {
+    "16": "logos/icon16.png",
+    "48": "logos/icon48.png",
+    "128": "logos/icon128.png"
+  },
+  "background": {
+    "service_worker": "dist/background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "dist/contentScript.js"
+      ]
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "logos/icon16.png",
+        "logos/icon48.png",
+        "logos/icon128.png"
+      ],
+      "matches": [
+        "<all_urls>"
+      ]
+    }
+  ]
+} 

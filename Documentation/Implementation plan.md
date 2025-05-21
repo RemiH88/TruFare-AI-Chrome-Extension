@@ -104,7 +104,8 @@ Goal: Develop the manifest, content scripts, and basic UI shells, with a critica
 1. Manifest File Creation (Manifest V3):
 
 a. Action: Create /extension/manifest.json with necessary permissions (scripting, activeTab, storage, notifications, identity, oauth2 config).
-Status: To Do
+Status: Done
+Summary: Created `/extension/manifest.json` (Manifest V3) with core permissions (scripting, activeTab, storage, notifications, identity), placeholder OAuth2 config, action, icons, and initial background/content script references pointing to the `dist/` directory for bundled outputs.
 Reference: (PRD: Browser Extension)
 Webpack/Bundling Configuration & Shared Module Strategy:
 
@@ -113,19 +114,22 @@ Critical Pre-emptive Measure for TypeError: i is not a constructor (and similar 
 Define and Test Shared Module Strategy: Before building extensive components, design, implement, and rigorously test how shared JavaScript modules (like the future EventModel.js) will be bundled and made accessible across different contexts (content scripts, background script, UI component scripts like dashboard/chat). Ensure various import/export scenarios are tested.
 Create a Proof-of-Concept (PoC): Build a minimal PoC with a simple shared module and ensure it can be imported and used without errors in both a content script and a background script context. This validates the bundling strategy early.
 Ensure consistent ES Module (import/export) patterns are used across all shared code and dependent scripts.
-Status: To Do
+Status: Done
+Summary: Configured `extension/webpack.config.js` for bundling `background.js`, `contentScript.js`, `dashboard.js`, and `chatInterface.js`. Established a shared module PoC (`scripts/shared/sharedModule.js`) imported and used successfully by `background.js` and `contentScript.js`, proving bundling strategy and ES module usage. `extension/package.json` created with build scripts and devDependencies (`webpack`, `webpack-cli`, `babel-loader`, `@babel/core`, `@babel/preset-env`).
 Content Script Setup & Messaging Contract:
 
 c. Action: Create /extension/scripts/contentScript.js. Logic for floating button injection and placeholder platform detection.
 Pre-emptive Messaging Design: Define a clear, simple, and versioned contract for messages between contentScript.js and background.js (e.g., message types, payload structures). Document this.
-Status: To Do
+Status: Done
+Summary: Enhanced `extension/scripts/contentScript.js` with basic floating button injection (using `logos/icon48.png`) and placeholder platform detection (SeatGeek, Ticketmaster). Documented initial messaging contract in comments within `contentScript.js` and `background.js`, and implemented `ANNOUNCE_PLATFORM` message sending from content script and handling in background script.
 Floating Button, Chat UI Shell, Dashboard UI Shell:
 
 d. Action: Create basic component files (e.g., /extension/components/floatingButton.js, chatInterface.js, /extension/dashboard/dashboard.html, dashboard.js).
 Focus: Keep these as simple shells initially. Complex logic will be added after core communication and module sharing is proven.
 
 e. Action: Incorporate basic accessibility checks (e.g., keyboard navigation, ARIA attributes for custom controls) during UI component creation.
-Status: To Do
+Status: Done
+Summary: Created shell files: `extension/dashboard/dashboard.html`, `extension/dashboard/dashboard.js`, `extension/components/chatInterface.html`, and `extension/components/chatInterface.js` with basic structure, placeholder content, and ARIA attributes for accessibility (e.g., `aria-label`, `role="log"`). Webpack config updated for new `dashboard.js` and `chatInterface.js` entry points and successfully built. The floating button's basic DOM injection is currently handled within `contentScript.js`.
 
 2. Initial Validation (Focus on Core Mechanics):
 
@@ -133,7 +137,8 @@ a. Action: Load unpacked extension.
 b. Action: Verify floating button injection.
 c. Action: Test the shared module PoC: Confirm no console errors related to module loading/instantiation across different extension contexts.
 d. Action: Test basic message passing: Send a simple message from content script to background and log reception.
-Status: To Do
+Status: Done
+Summary: Successfully loaded the unpacked extension. Verified floating button injection on webpages (icon display issue fixed by adding `web_accessible_resources` to `manifest.json`). Confirmed shared module (`sharedModule.js`) loads and functions correctly in both content script and background script contexts via console logs. Tested basic message passing: `contentScript.js` successfully sent `ANNOUNCE_PLATFORM` message to `background.js`, which logged its reception, and `contentScript.js` received the acknowledgement response.
 
 
 **Phase 3: Robust Authentication Implementation

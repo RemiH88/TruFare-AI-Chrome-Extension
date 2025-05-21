@@ -4,6 +4,9 @@ backend/.env
 # Ignore Node.js modules folder for the backend
 backend/node_modules/
 
+# Ignore Node.js modules folder for the extension
+extension/node_modules/
+
 # Cursor specific files
 .cursor/
 

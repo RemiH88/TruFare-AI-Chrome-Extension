@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TruFare AI Dashboard</title>
+  <link rel="stylesheet" href="../styles/main.css"> <!-- We'll create this later -->
+  <style>
+    body {
+      font-family: sans-serif;
+      width: 300px; /* Typical popup width */
+      padding: 10px;
+    }
+    h1 {
+      font-size: 1.2em;
+    }
+  </style>
+</head>
+<body>
+  <h1>TruFare AI Dashboard</h1>
+  <p>Welcome! Your tracked events and savings will appear here.</p>
+  <div id="auth-status">
+    <p>Auth Status: <span id="status-text">Loading...</span></p>
+    <button id="sign-in-button" aria-label="Sign in with Google">Sign In with Google</button>
+    <button id="sign-out-button" style="display:none;" aria-label="Sign out">Sign Out</button>
+  </div>
+  <script src="../dist/dashboard.js"></script> <!-- We need to configure webpack for this -->
+</body>
+</html> 

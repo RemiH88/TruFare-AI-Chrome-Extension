@@ -12,6 +12,16 @@ module.exports = {
     path: path.resolve(__dirname, 'dist'),
     filename: '[name].js'
   },
+  resolve: {
+    modules: [
+      path.resolve(__dirname, 'scripts'),
+      path.resolve(__dirname, 'scripts/strategies'),
+      path.resolve(__dirname, 'scripts/models'),
+      path.resolve(__dirname, 'scripts/shared'),
+      'node_modules'
+    ],
+    extensions: ['.js', '.json']
+  },
   module: {
     rules: [
       {

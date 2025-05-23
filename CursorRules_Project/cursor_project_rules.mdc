@@ -1,6 +1,6 @@
 ---
 description: Apply these rules when creating the project
-globs:
+globs: 
 alwaysApply: true
 ---
 ## Project Overview
@@ -118,6 +118,12 @@ alwaysApply: true
     *   Maintain design consistency by applying the correct font weights and sizes across all UI components.
     *   Use these fonts to emphasize key information (e.g., savings amounts, alert messages) and maintain brand identity.
     *   Ensure fonts are loaded efficiently to avoid impacting page load times.
+
+*   Git & Repository Management
+    *   **Ignore `node_modules`:** Always ensure that `node_modules/` directories (e.g., `extension/node_modules/`, `backend/node_modules/`) are included in the root `.gitignore` file to prevent committing these large, generated dependency folders.
+    *   **Review Staged Files:** Before committing (`git commit`) and especially before pushing (`git push`), use `git status` to review staged files. Ensure no unintended files (like sensitive data, large binaries, or `node_modules`) are being included.
+    *   **Descriptive Commit Messages:** Write clear, concise, and descriptive commit messages that explain the purpose of the changes (e.g., "Feat: Implement user authentication", "Fix: Correct calculation error in pricing").
+    *   **Branching Strategy (Optional but Recommended):** For new features or significant bug fixes, consider using feature branches (`git checkout -b new-feature-name`) and merging them back into the main branch (`master` or `main`) via Pull Requests (if collaborating or for self-review).
 
 ## Rules
 

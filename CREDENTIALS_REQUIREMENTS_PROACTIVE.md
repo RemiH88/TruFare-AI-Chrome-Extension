@@ -39,18 +39,16 @@ This document outlines all necessary credentials and environment variables requi
 
 ### 3. Google Cloud OAuth (Frontend & Backend - for Google Sign-In)
 *   **`GOOGLE_CLIENT_ID`**
-    *   **Description:** OAuth 2.0 Client ID for Google Sign-In.
+    *   **Description:** OAuth 2.0 Client ID for Google Sign-In, specifically for the Chrome Extension ("Chrome app" type in Google Cloud Console).
     *   **Source:** Google Cloud Console (APIs & Services > Credentials).
-    *   **Used In:** Frontend (for initiating Google Sign-In), Backend (for verifying Google ID tokens).
+    *   **Used In:** Frontend (extension manifest `oauth2.client_id` and `chrome.identity` flow), Supabase Google Auth Provider configuration.
     *   **Responsibility:** Developer (to set up in Google Cloud Console).
-    *   **Status:** To be obtained when Google Sign-In is configured (Phase 3).
-*   **`GOOGLE_CLIENT_SECRET`** (Potentially, if backend flow requires it)
-    *   **Description:** OAuth 2.0 Client Secret for Google Sign-In.
-    *   **Source:** Google Cloud Console (APIs & Services > Credentials).
-    *   **Used In:** Backend (if using server-side OAuth flows that require the secret).
-    *   **Security Note:** MUST be kept secret if used. Store in `.env` on the backend.
-    *   **Responsibility:** Developer (to set up in Google Cloud Console).
-    *   **Status:** To be obtained/confirmed if needed when Google Sign-In is configured (Phase 3).
+    *   **Value:** `601836506064-93i391dcj729lhbdpqbc451i56on9vc4.apps.googleusercontent.com`
+    *   **Status:** Configured.
+*   **`GOOGLE_CLIENT_SECRET`**
+    *   **Description:** Not required for "Chrome app" type OAuth 2.0 Client ID when using `chrome.identity`.
+    *   **Source:** N/A for this flow.
+    *   **Used In:** N/A for this flow.
 
 ### 4. OpenAI API (Backend - for AI Assistant)
 *   **`OPENAI_API_KEY`**

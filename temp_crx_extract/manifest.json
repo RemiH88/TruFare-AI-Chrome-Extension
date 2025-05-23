@@ -1,0 +1,57 @@
+{
+  "manifest_version": 3,
+  "name": "TruFare AI",
+  "version": "1.0",
+  "description": "A browser extension to help users find the best ticket prices and understand fee structures.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAgXJxiZ1/W9GlUa0WDXuGzgAd7Jir0nVkaMJxs7qRRnDc8jrK+lNnCLmFRyG3n1uJCUmKYXYj3fPBw5XQe5xZxqg9RvntH4HO08UGJe4iWxdM4QCEOh2G/VWlfpZ4W3C3fXW0vZ2G5GUMdyIVEp69RUVd9PgMJ6zB/h+rXQQJkl+tNgHWBsgCmjcRSYsnM+NfCj3O8zJW0hHwDDQC50fFznEFKDMmWpMm1RlRrKoN/uaC+cmvRyjf8I3UpVrBMrBqFDnGVEslMz7n1nkC5LW5J5qJgYVu5s+EwEZOY+SObDnNDXRxbBVU8kKs4epGtBEPY8/fTcTzEG/y9YkjxYjvzQIDAQAB",
+  "permissions": [
+    "scripting",
+    "activeTab",
+    "storage",
+    "notifications",
+    "identity"
+  ],
+  "oauth2": {
+    "client_id": "601836506064-93i391dcj729lhbdpqbc451i56on9vc4.apps.googleusercontent.com",
+    "scopes": [
+      "https_://www.googleapis.com/auth/userinfo.email",
+      "https_://www.googleapis.com/auth/userinfo.profile"
+    ]
+  },
+  "action": {
+    "default_popup": "dashboard/dashboard.html",
+    "default_icon": {
+      "48": "logos/icon48.png"
+    }
+  },
+  "icons": {
+    "16": "logos/icon16.png",
+    "48": "logos/icon48.png",
+    "128": "logos/icon128.png"
+  },
+  "background": {
+    "service_worker": "dist/background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "dist/contentScript.js"
+      ]
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "logos/icon16.png",
+        "logos/icon48.png",
+        "logos/icon128.png"
+      ],
+      "matches": [
+        "<all_urls>"
+      ]
+    }
+  ]
+} 

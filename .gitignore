@@ -32,4 +32,9 @@ yarn-debug.log*
 yarn-error.log*
 
 # VSCode settings
-.vscode/ 
+.vscode/
+
+# Temporary directories and build artifacts
+temp_crx_extract/
+extension.crx
+*.crx 

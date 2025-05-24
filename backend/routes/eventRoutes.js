@@ -6,7 +6,7 @@
 const express = require('express');
 const router = express.Router();
 const verifySupabaseAuth = require('../middleware/verifySupabaseAuth');
-const { supabase } = require('../config/supabase');
+const { getSupabaseClientWithJWT } = require('../config/supabase');
 
 // POST /api/events - Create a new event from extraction data
 router.post('/', verifySupabaseAuth, async (req, res) => {
@@ -14,6 +14,20 @@ router.post('/', verifySupabaseAuth, async (req, res) => {
   console.log('[EventRoutes] User ID from auth:', req.user?.sub);
 
   try {
+    // Get JWT token from Authorization header for Supabase client
+    const authHeader = req.headers.authorization;
+    const userJWT = authHeader ? authHeader.split(' ')[1] : null;
+    
+    if (!userJWT) {
+      return res.status(401).json({
+        success: false,
+        message: 'JWT token is required for RLS operations'
+      });
+    }
+    
+    // Create Supabase client with user's JWT for RLS operations
+    const userSupabase = getSupabaseClientWithJWT(userJWT);
+    console.log('[EventRoutes] Created JWT-authenticated Supabase client for user:', req.user?.sub);
     // Step 1: Validate required fields from EventModel.toBackendFormat()
     const {
       event_title,
@@ -64,8 +78,8 @@ router.post('/', verifySupabaseAuth, async (req, res) => {
 
     console.log('[EventRoutes] Prepared event data for insertion:', eventData);
 
-    // Step 3: Insert into Supabase
-    const { data: insertedEvent, error } = await supabase
+    // Step 3: Insert into Supabase using JWT-authenticated client for RLS
+    const { data: insertedEvent, error } = await userSupabase
       .from('events')
       .insert([eventData])
       .select()
@@ -76,7 +90,12 @@ router.post('/', verifySupabaseAuth, async (req, res) => {
       return res.status(500).json({
         success: false,
         message: 'Failed to save event to database',
-        error: error.message
+        error: {
+          code: error.code,
+          message: error.message,
+          details: error.details,
+          hint: error.hint
+        }
       });
     }
 
@@ -113,7 +132,11 @@ router.post('/', verifySupabaseAuth, async (req, res) => {
     res.status(500).json({
       success: false,
       message: 'Internal server error',
-      error: error.message
+      error: {
+        name: error.name,
+        message: error.message,
+        stack: process.env.NODE_ENV === 'development' ? error.stack : undefined
+      }
     });
   }
 });

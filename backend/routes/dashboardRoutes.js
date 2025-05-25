@@ -5,13 +5,181 @@
  */
 const express = require('express');
 const router = express.Router();
+const verifySupabaseAuth = require('../middleware/verifySupabaseAuth');
+const { getSupabaseClientWithJWT } = require('../config/supabase');
 
-// GET /api/dashboard/summary - Placeholder for fetching dashboard summary
-router.get('/summary', (req, res) => {
-  console.log('GET /api/dashboard/summary received');
-  // TODO: Implement logic to fetch dashboard summary data
-  // TODO: Interact with Supabase, handle errors
-  res.status(200).json({ message: 'Dashboard summary placeholder', data: { totalEvents: 0, totalSavings: 0 } });
+// GET /api/dashboard/summary - Fetch comprehensive dashboard data
+router.get('/summary', verifySupabaseAuth, async (req, res) => {
+  console.log('[DashboardRoutes] GET /api/dashboard/summary received for user:', req.user?.sub);
+
+  try {
+    // Get JWT token from Authorization header for Supabase client
+    const authHeader = req.headers.authorization;
+    const userJWT = authHeader ? authHeader.split(' ')[1] : null;
+    
+    if (!userJWT) {
+      return res.status(401).json({
+        success: false,
+        message: 'JWT token is required for RLS operations'
+      });
+    }
+    
+    // Create Supabase client with user's JWT for RLS operations
+    const userSupabase = getSupabaseClientWithJWT(userJWT);
+    console.log('[DashboardRoutes] Created JWT-authenticated Supabase client for user:', req.user?.sub);
+
+    // Step 1: Fetch all events for the authenticated user
+    const { data: events, error: eventsError } = await userSupabase
+      .from('events')
+      .select('*')
+      .eq('user_id', req.user.sub)
+      .order('created_at', { ascending: false });
+
+    if (eventsError) {
+      console.error('[DashboardRoutes] Error fetching events:', eventsError);
+      return res.status(500).json({
+        success: false,
+        message: 'Failed to fetch events from database',
+        error: {
+          code: eventsError.code,
+          message: eventsError.message,
+          details: eventsError.details
+        }
+      });
+    }
+
+    console.log(`[DashboardRoutes] Fetched ${events?.length || 0} events for user`);
+
+    // Step 2: Process events and calculate statistics
+    const processedEvents = [];
+    let totalSavings = 0;
+    let totalOriginalPrice = 0;
+    let totalFinalPrice = 0;
+    const platformStats = {};
+    const feeCategoryStats = { Low: 0, Medium: 0, High: 0 };
+
+    events.forEach(event => {
+      const originalPrice = event.original_price || 0;
+      const totalPrice = event.total_price || 0;
+      const feeAmount = totalPrice - originalPrice;
+      const feePercentage = originalPrice > 0 ? (feeAmount / originalPrice) * 100 : 0;
+      
+      // Determine fee category
+      let feeCategory = 'Low';
+      if (feePercentage >= 25) feeCategory = 'High';
+      else if (feePercentage >= 15) feeCategory = 'Medium';
+
+      // Calculate savings (fees paid)
+      const savings = feeAmount;
+      totalSavings += savings;
+      totalOriginalPrice += originalPrice;
+      totalFinalPrice += totalPrice;
+
+      // Update platform statistics
+      const platform = event.source_platform || 'Unknown';
+      if (!platformStats[platform]) {
+        platformStats[platform] = {
+          count: 0,
+          totalSavings: 0,
+          averageFeePercentage: 0,
+          totalFees: 0
+        };
+      }
+      platformStats[platform].count += 1;
+      platformStats[platform].totalSavings += savings;
+      platformStats[platform].totalFees += feeAmount;
+
+      // Update fee category statistics
+      feeCategoryStats[feeCategory] += 1;
+
+      // Process event for response
+      processedEvents.push({
+        id: event.id,
+        eventName: event.event_name,
+        venue: event.venue,
+        eventDate: event.event_date,
+        sourcePlatform: event.source_platform,
+        ticketUrl: event.ticket_url,
+        originalPrice: originalPrice,
+        totalPrice: totalPrice,
+        feeAmount: savings,
+        feePercentage: Math.round(feePercentage * 100) / 100,
+        feeCategory: feeCategory,
+        createdAt: event.created_at,
+        // Format prices for display
+        originalPriceFormatted: `$${originalPrice.toFixed(2)}`,
+        totalPriceFormatted: `$${totalPrice.toFixed(2)}`,
+        feeAmountFormatted: `$${savings.toFixed(2)}`
+      });
+    });
+
+    // Step 3: Calculate platform averages
+    Object.keys(platformStats).forEach(platform => {
+      const stats = platformStats[platform];
+      stats.averageFeePercentage = stats.count > 0 
+        ? Math.round((stats.totalFees / (totalOriginalPrice || 1)) * 100 * 100) / 100 
+        : 0;
+      stats.totalSavingsFormatted = `$${stats.totalSavings.toFixed(2)}`;
+    });
+
+    // Step 4: Calculate overall statistics
+    const totalEvents = events.length;
+    const averageFeePercentage = totalOriginalPrice > 0 
+      ? Math.round((totalSavings / totalOriginalPrice) * 100 * 100) / 100 
+      : 0;
+
+    // Step 5: Prepare comprehensive response
+    const dashboardData = {
+      summary: {
+        totalEvents,
+        totalSavings: Math.round(totalSavings * 100) / 100,
+        totalSavingsFormatted: `$${totalSavings.toFixed(2)}`,
+        totalOriginalPrice: Math.round(totalOriginalPrice * 100) / 100,
+        totalFinalPrice: Math.round(totalFinalPrice * 100) / 100,
+        averageFeePercentage,
+        averageFeePercentageFormatted: `${averageFeePercentage}%`
+      },
+      events: processedEvents,
+      statistics: {
+        platformBreakdown: platformStats,
+        feeCategoryBreakdown: feeCategoryStats,
+        recentActivity: processedEvents.slice(0, 5), // Last 5 events
+        topPlatforms: Object.entries(platformStats)
+          .sort(([,a], [,b]) => b.count - a.count)
+          .slice(0, 3)
+          .map(([platform, stats]) => ({ platform, ...stats }))
+      },
+      metadata: {
+        lastUpdated: new Date().toISOString(),
+        userId: req.user.sub,
+        dataVersion: '1.0'
+      }
+    };
+
+    console.log('[DashboardRoutes] Dashboard data prepared:', {
+      totalEvents: dashboardData.summary.totalEvents,
+      totalSavings: dashboardData.summary.totalSavingsFormatted,
+      platforms: Object.keys(platformStats)
+    });
+
+    res.status(200).json({
+      success: true,
+      message: 'Dashboard data retrieved successfully',
+      data: dashboardData
+    });
+
+  } catch (error) {
+    console.error('[DashboardRoutes] Unexpected error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Internal server error while fetching dashboard data',
+      error: {
+        name: error.name,
+        message: error.message,
+        stack: process.env.NODE_ENV === 'development' ? error.stack : undefined
+      }
+    });
+  }
 });
 
 module.exports = router; 

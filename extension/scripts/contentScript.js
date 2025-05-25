@@ -118,10 +118,12 @@ function sendExtractionResult(extractedData) {
         // Show user feedback if we have event summary
         if (response.eventSummary) {
           showExtractionFeedback(response.eventSummary);
+          setButtonState('success'); // Update button to success state
         }
       } else {
         console.error('[ContentScript] Background script error:', response?.error);
         showExtractionError(response?.error);
+        setButtonState('error'); // Update button to error state
       }
     });
   } catch (error) {
@@ -232,78 +234,376 @@ function announcePlatform() {
   }
 }
 
-// --- Floating Button Logic ---
+// --- Enhanced Floating Button Logic ---
 function createFloatingButton() {
-  console.log("Creating floating button...");
+  console.log("Creating enhanced floating button...");
 
   const button = document.createElement('div');
   button.id = 'trufare-floating-button';
+  
+  // Create button content with icon and subtle pulse
   button.innerHTML = `
-    <img src="${chrome.runtime.getURL('logos/icon48.png')}" 
-         alt="TruFare" 
-         style="width: 24px; height: 24px;" />
+    <div class="trufare-button-content">
+      <img src="${chrome.runtime.getURL('logos/icon48.png')}" 
+           alt="TruFare" 
+           style="width: 28px; height: 28px; transition: all 0.3s ease;" />
+      <div class="trufare-pulse-ring"></div>
+    </div>
   `;
+  
+  // Enhanced styling with TruFare brand colors and animations
   button.style.cssText = `
     position: fixed;
-    top: 20px;
-    left: 20px;
-    width: 48px;
-    height: 48px;
-    background-color: #007bff;
+    bottom: 24px;
+    right: 24px;
+    width: 56px;
+    height: 56px;
+    background: linear-gradient(135deg, #FAE355 0%, #F5D93A 100%);
     border-radius: 50%;
     cursor: pointer;
-    z-index: 9999;
+    z-index: 10000;
     display: flex;
     align-items: center;
     justify-content: center;
-    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
-    transition: all 0.3s ease;
+    box-shadow: 0 4px 16px rgba(250, 227, 85, 0.4), 0 2px 8px rgba(0, 0, 0, 0.1);
+    transition: all 0.4s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+    border: 2px solid rgba(255, 255, 255, 0.8);
+    animation: trufareBreathe 3s ease-in-out infinite;
   `;
+  
+  // Check initial page state and set button accordingly
+  updateButtonAvailability();
 
-  button.addEventListener('click', () => {
-    console.log("Floating button clicked!");
-    // For now, trigger price extraction manually
+  // Add CSS animations via style tag
+  if (!document.getElementById('trufare-button-styles')) {
+    const styleSheet = document.createElement('style');
+    styleSheet.id = 'trufare-button-styles';
+    styleSheet.textContent = `
+      @keyframes trufareBreathe {
+        0%, 100% { transform: scale(1); }
+        50% { transform: scale(1.05); }
+      }
+      
+      @keyframes trufareHover {
+        0%, 100% { transform: translateY(0px); }
+        50% { transform: translateY(-3px); }
+      }
+      
+      @keyframes trufarePulse {
+        0% { transform: scale(0.8); opacity: 1; }
+        100% { transform: scale(2.5); opacity: 0; }
+      }
+      
+      @keyframes trufareProcessing {
+        0% { transform: rotate(0deg); }
+        100% { transform: rotate(360deg); }
+      }
+      
+      .trufare-pulse-ring {
+        position: absolute;
+        width: 100%;
+        height: 100%;
+        border: 2px solid #FAE355;
+        border-radius: 50%;
+        animation: trufarePulse 2s ease-out infinite;
+        opacity: 0.6;
+      }
+      
+      .trufare-button-content {
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 100%;
+        height: 100%;
+      }
+    `;
+    document.head.appendChild(styleSheet);
+  }
+
+  // Enhanced click handler with smart availability checking
+  button.addEventListener('click', (event) => {
+    console.log("Enhanced floating button clicked!");
+    
+    // Check if extraction is possible on current page
+    if (!isExtractionAvailable()) {
+      console.log("Extraction not available on current page, preventing click");
+      event.preventDefault();
+      event.stopPropagation();
+      
+      // Show brief guidance feedback but don't change state if already unavailable
+      const currentState = button.style.background;
+      if (currentState.includes('#B0B0B0') || currentState.includes('#999999')) {
+        // Already in unavailable state, just show a brief tooltip reminder
+        showButtonTooltip('Navigate to a ticket page first');
+        setTimeout(() => {
+          showButtonTooltip('Navigate to a ticket page to track fees');
+        }, 2000);
+      } else {
+        // Not in unavailable state, show guidance
+        setButtonState('guidance');
+      }
+      return;
+    }
+    
+    // Add processing state
+    setButtonState('processing');
+    
+    // Trigger price extraction
     attemptPriceExtraction();
   });
 
+  // Enhanced hover animations
   button.addEventListener('mouseenter', () => {
+    button.style.animation = 'trufareHover 1s ease-in-out infinite';
     button.style.transform = 'scale(1.1)';
-    button.style.boxShadow = '0 6px 12px rgba(0, 0, 0, 0.3)';
+    button.style.boxShadow = '0 8px 25px rgba(250, 227, 85, 0.6), 0 4px 16px rgba(0, 0, 0, 0.2)';
+    
+    // Add tooltip
+    showButtonTooltip('Click to track ticket fees');
   });
 
   button.addEventListener('mouseleave', () => {
+    button.style.animation = 'trufareBreathe 3s ease-in-out infinite';
     button.style.transform = 'scale(1)';
-    button.style.boxShadow = '0 4px 8px rgba(0, 0, 0, 0.2)';
+    button.style.boxShadow = '0 4px 16px rgba(250, 227, 85, 0.4), 0 2px 8px rgba(0, 0, 0, 0.1)';
+    
+    // Remove tooltip
+    hideButtonTooltip();
   });
 
   document.body.appendChild(button);
-  console.log("Floating button created and added to page.");
+  console.log("Enhanced floating button created and added to page.");
 }
 
-// --- Initialization ---
+// Smart availability checking
+function isExtractionAvailable() {
+  const platform = detectPlatform();
+  if (!platform) return false;
+  
+  // For SeatGeek, use the existing canExtract logic
+  if (platform === 'SeatGeek') {
+    return seatGeekStrategy.canExtract();
+  }
+  
+  // For other platforms, implement basic URL-based checking
+  const url = window.location.href.toLowerCase();
+  const pathname = window.location.pathname.toLowerCase();
+  
+  switch(platform) {
+    case 'Ticketmaster':
+      // Available on event pages and checkout
+      return pathname.includes('/event/') || 
+             pathname.includes('/checkout') || 
+             pathname.includes('/purchase');
+             
+    case 'StubHub':
+      // Available on event pages and checkout
+      return pathname.includes('/event/') || 
+             pathname.includes('/checkout') || 
+             pathname.includes('/listing/');
+             
+    case 'LiveNation':
+      // Available on event pages and checkout
+      return pathname.includes('/event/') || 
+             pathname.includes('/checkout') || 
+             pathname.includes('/purchase');
+             
+    case 'Vivid Seats':
+      // Available on event pages and checkout
+      return pathname.includes('/event/') || 
+             pathname.includes('/checkout') || 
+             pathname.includes('/tickets/');
+             
+    default:
+      return false;
+  }
+}
+
+function updateButtonAvailability() {
+  const button = document.getElementById('trufare-floating-button');
+  if (!button) return;
+  
+  const isAvailable = isExtractionAvailable();
+  
+  if (isAvailable) {
+    setButtonState('available');
+  } else {
+    setButtonState('unavailable');
+  }
+}
+
+// Enhanced button state management with availability states
+function setButtonState(state) {
+  const button = document.getElementById('trufare-floating-button');
+  if (!button) return;
+
+  const content = button.querySelector('.trufare-button-content');
+  const img = button.querySelector('img');
+  
+  switch(state) {
+    case 'available':
+      button.style.background = 'linear-gradient(135deg, #FAE355 0%, #F5D93A 100%)';
+      button.style.animation = 'trufareBreathe 3s ease-in-out infinite';
+      button.style.cursor = 'pointer';
+      button.style.opacity = '1';
+      button.style.pointerEvents = 'auto'; // Re-enable clicking
+      if (img) img.style.animation = 'none';
+      hideButtonTooltip();
+      break;
+      
+    case 'unavailable':
+      button.style.background = 'linear-gradient(135deg, #B0B0B0 0%, #999999 100%)';
+      button.style.animation = 'none';
+      button.style.cursor = 'not-allowed';
+      button.style.opacity = '0.7';
+      button.style.pointerEvents = 'none'; // Completely disable clicking
+      if (img) img.style.animation = 'none';
+      showButtonTooltip('Navigate to a ticket page to track fees');
+      break;
+      
+    case 'guidance':
+      button.style.background = 'linear-gradient(135deg, #FF8A00 0%, #E67300 100%)';
+      button.style.animation = 'trufareBreathe 3s ease-in-out infinite';
+      button.style.cursor = 'pointer';
+      button.style.opacity = '1';
+      button.style.pointerEvents = 'auto'; // Re-enable clicking
+      if (img) img.style.animation = 'none';
+      showButtonTooltip('Go to a ticket or checkout page first');
+      
+      // Reset to availability check after 4 seconds
+      setTimeout(() => updateButtonAvailability(), 4000);
+      break;
+      
+    case 'processing':
+      button.style.background = 'linear-gradient(135deg, #9C39FF 0%, #8A2EE6 100%)';
+      button.style.animation = 'none';
+      button.style.cursor = 'wait';
+      button.style.opacity = '1';
+      button.style.pointerEvents = 'none'; // Disable clicking during processing
+      if (img) img.style.animation = 'trufareProcessing 1s linear infinite';
+      showButtonTooltip('Processing ticket data...');
+      break;
+      
+    case 'success':
+      button.style.background = 'linear-gradient(135deg, #00A699 0%, #059669 100%)';
+      button.style.animation = 'trufareBreathe 3s ease-in-out infinite';
+      button.style.cursor = 'pointer';
+      button.style.opacity = '1';
+      button.style.pointerEvents = 'auto'; // Re-enable clicking
+      if (img) img.style.animation = 'none';
+      showButtonTooltip('Ticket saved successfully!');
+      
+      // Reset to availability check after 3 seconds
+      setTimeout(() => updateButtonAvailability(), 3000);
+      break;
+      
+    case 'error':
+      button.style.background = 'linear-gradient(135deg, #FF6F66 0%, #E55A50 100%)';
+      button.style.animation = 'trufareBreathe 3s ease-in-out infinite';
+      button.style.cursor = 'pointer';
+      button.style.opacity = '1';
+      button.style.pointerEvents = 'auto'; // Re-enable clicking
+      if (img) img.style.animation = 'none';
+      showButtonTooltip('Please sign in to save tickets');
+      
+      // Reset to availability check after 4 seconds
+      setTimeout(() => updateButtonAvailability(), 4000);
+      break;
+      
+    case 'default':
+    default:
+      updateButtonAvailability(); // Delegate to availability check
+      break;
+  }
+}
+
+// Tooltip functionality
+function showButtonTooltip(text) {
+  hideButtonTooltip(); // Remove existing tooltip
+  
+  const tooltip = document.createElement('div');
+  tooltip.id = 'trufare-button-tooltip';
+  tooltip.textContent = text;
+  tooltip.style.cssText = `
+    position: fixed;
+    bottom: 90px;
+    right: 24px;
+    background: rgba(27, 22, 32, 0.95);
+    color: white;
+    padding: 8px 12px;
+    border-radius: 8px;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    font-size: 12px;
+    font-weight: 500;
+    z-index: 10001;
+    white-space: nowrap;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+    opacity: 0;
+    transform: translateY(10px);
+    transition: all 0.3s ease;
+    pointer-events: none;
+  `;
+  
+  document.body.appendChild(tooltip);
+  
+  // Animate in
+  setTimeout(() => {
+    tooltip.style.opacity = '1';
+    tooltip.style.transform = 'translateY(0)';
+  }, 10);
+}
+
+function hideButtonTooltip() {
+  const tooltip = document.getElementById('trufare-button-tooltip');
+  if (tooltip) {
+    tooltip.style.opacity = '0';
+    tooltip.style.transform = 'translateY(10px)';
+    setTimeout(() => tooltip.remove(), 300);
+  }
+}
+
+// --- Smart Initialization ---
 function initialize() {
   console.log('[ContentScript] Initializing...');
   
-  // Announce platform for legacy compatibility
-  announcePlatform();
+  // Check if we're on a supported ticketing platform
+  const currentPlatform = detectPlatform();
   
-  // Create floating button
-  createFloatingButton();
-  
-  // Auto-attempt extraction on page load (for supported pages)
-  setTimeout(() => {
-    attemptPriceExtraction();
-  }, 2000); // Wait 2 seconds for page to load
-  
-  // Set up page change detection for single-page applications
-  let currentUrl = window.location.href;
-  setInterval(() => {
-    if (window.location.href !== currentUrl) {
-      currentUrl = window.location.href;
-      console.log('[ContentScript] URL changed, re-attempting extraction...');
-      setTimeout(attemptPriceExtraction, 1000); // Wait 1 second after URL change
-    }
-  }, 1000);
+  if (currentPlatform) {
+    console.log(`[ContentScript] Supported platform detected: ${currentPlatform}`);
+    
+    // Announce platform for legacy compatibility
+    announcePlatform();
+    
+    // Create floating button only on supported platforms
+    createFloatingButton();
+    
+    // Auto-attempt extraction on page load (for supported pages)
+    setTimeout(() => {
+      attemptPriceExtraction();
+    }, 2000); // Wait 2 seconds for page to load
+    
+    // Set up page change detection for single-page applications
+    let currentUrl = window.location.href;
+    setInterval(() => {
+      if (window.location.href !== currentUrl) {
+        currentUrl = window.location.href;
+        console.log('[ContentScript] URL changed, updating button availability...');
+        
+        // Update button availability for new page
+        setTimeout(() => {
+          updateButtonAvailability();
+          // Auto-attempt extraction if available
+          if (isExtractionAvailable()) {
+            attemptPriceExtraction();
+          }
+        }, 1000); // Wait 1 second after URL change
+      }
+    }, 1000);
+  } else {
+    console.log('[ContentScript] Not a supported ticketing platform, skipping button creation');
+  }
 }
 
 // Start initialization when DOM is ready

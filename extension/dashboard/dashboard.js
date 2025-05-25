@@ -8,6 +8,14 @@ const chromeOAuth = new ChromeOAuthHandler(supabase);
 
 const TRUFARE_AUTH_STATUS_KEY = 'trufareAuthStatus';
 
+// Dashboard state management
+let dashboardState = {
+  isLoading: false,
+  data: null,
+  error: null,
+  lastUpdated: null
+};
+
 document.addEventListener('DOMContentLoaded', () => {
   const statusText = document.getElementById('status-text');
   const signInButton = document.getElementById('sign-in-button');
@@ -21,17 +29,33 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
+  // Dashboard UI elements (will be created dynamically)
+  let dashboardContainer = document.getElementById('dashboard-container');
+  if (!dashboardContainer) {
+    dashboardContainer = document.createElement('div');
+    dashboardContainer.id = 'dashboard-container';
+    document.body.appendChild(dashboardContainer);
+  }
+
   const updateUI = (authStatus) => {
     if (authStatus && authStatus.isAuthenticated && authStatus.email) {
       statusText.textContent = "Authenticated";
+      statusText.className = "authenticated"; // Add class for CSS styling
       userEmailDisplay.textContent = `Signed in as: ${authStatus.email}`;
       signInButton.style.display = 'none';
       signOutButton.style.display = 'block';
+      
+      // Load dashboard data when authenticated
+      loadDashboardData(authStatus.accessToken);
     } else {
       statusText.textContent = "Not Authenticated";
+      statusText.className = ""; // Remove authenticated class
       userEmailDisplay.textContent = '';
       signInButton.style.display = 'block';
       signOutButton.style.display = 'none';
+      
+      // Clear dashboard when not authenticated
+      clearDashboard();
     }
   };
 
@@ -134,6 +158,206 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     } catch (error) {
       console.error('[Dashboard] Error calling backend /api/auth/session:', error);
+    }
+  };
+
+  // Dashboard data fetching functions
+  const loadDashboardData = async (accessToken) => {
+    if (!accessToken) {
+      console.error('[Dashboard] No access token provided for data loading');
+      return;
+    }
+
+    console.log('[Dashboard] Loading dashboard data...');
+    dashboardState.isLoading = true;
+    updateDashboardUI();
+
+    try {
+      const response = await fetch('http://localhost:3000/api/dashboard/summary', {
+        method: 'GET',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${accessToken}`,
+        },
+      });
+
+      const responseData = await response.json();
+
+      if (!response.ok) {
+        throw new Error(responseData.message || `HTTP ${response.status}: ${response.statusText}`);
+      }
+
+      if (responseData.success && responseData.data) {
+        dashboardState.data = responseData.data;
+        dashboardState.error = null;
+        dashboardState.lastUpdated = new Date().toISOString();
+        console.log('[Dashboard] Data loaded successfully:', dashboardState.data.summary);
+      } else {
+        throw new Error('Invalid response format from dashboard API');
+      }
+
+    } catch (error) {
+      console.error('[Dashboard] Error loading dashboard data:', error);
+      dashboardState.error = error.message;
+      dashboardState.data = null;
+    } finally {
+      dashboardState.isLoading = false;
+      updateDashboardUI();
+    }
+  };
+
+  const clearDashboard = () => {
+    dashboardState = {
+      isLoading: false,
+      data: null,
+      error: null,
+      lastUpdated: null
+    };
+    updateDashboardUI();
+  };
+
+  const updateDashboardUI = () => {
+    const container = document.getElementById('dashboard-container');
+    if (!container) return;
+
+    if (dashboardState.isLoading) {
+      container.innerHTML = `
+        <div class="loading-state">
+          <div class="loading-spinner"></div>
+          <p>Loading your dashboard...</p>
+        </div>
+      `;
+      return;
+    }
+
+    if (dashboardState.error) {
+      container.innerHTML = `
+        <div class="error-state">
+          <h3>⚠️ Error Loading Dashboard</h3>
+          <p>${dashboardState.error}</p>
+          <button id="retry-button" class="retry-btn">Try Again</button>
+        </div>
+      `;
+      
+      // Add retry functionality
+      const retryButton = document.getElementById('retry-button');
+      if (retryButton) {
+        retryButton.onclick = () => {
+          chrome.storage.local.get(TRUFARE_AUTH_STATUS_KEY, (result) => {
+            const authStatus = result[TRUFARE_AUTH_STATUS_KEY];
+            if (authStatus && authStatus.accessToken) {
+              loadDashboardData(authStatus.accessToken);
+            }
+          });
+        };
+      }
+      return;
+    }
+
+    if (!dashboardState.data) {
+      container.innerHTML = `
+        <div class="empty-state">
+          <h3>Welcome to TruFare! 🎫</h3>
+          <p>Start tracking ticket fees by visiting a supported ticketing site and clicking the TruFare button.</p>
+        </div>
+      `;
+      return;
+    }
+
+    // Render full dashboard with data
+    renderDashboard(dashboardState.data);
+  };
+
+  const renderDashboard = (data) => {
+    const container = document.getElementById('dashboard-container');
+    if (!container) return;
+
+    const { summary, events, statistics } = data;
+
+    container.innerHTML = `
+      <div class="dashboard-content">
+        <!-- Summary Stats -->
+        <div class="summary-section">
+          <h2>📊 Your Savings Summary</h2>
+          <div class="stats-grid">
+            <div class="stat-card primary">
+              <div class="stat-value">${summary.totalSavingsFormatted}</div>
+              <div class="stat-label">Total Fees Tracked</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-value">${summary.totalEvents}</div>
+              <div class="stat-label">Events Tracked</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-value">${summary.averageFeePercentageFormatted}</div>
+              <div class="stat-label">Average Fee %</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Recent Events -->
+        <div class="events-section">
+          <h3>🎫 Recent Events</h3>
+          <div class="events-list">
+            ${events.length > 0 ? events.slice(0, 5).map(event => `
+              <div class="event-card">
+                <div class="event-header">
+                  <h4 class="event-title">${event.eventName || 'Event'}</h4>
+                  <span class="fee-badge fee-${event.feeCategory.toLowerCase()}">${event.feeCategory}</span>
+                </div>
+                <div class="event-details">
+                  <p class="venue">${event.venue || ''}</p>
+                  <p class="platform">${event.sourcePlatform}</p>
+                </div>
+                <div class="event-pricing">
+                  <span class="original-price">${event.originalPriceFormatted}</span>
+                  <span class="arrow">→</span>
+                  <span class="total-price">${event.totalPriceFormatted}</span>
+                  <span class="fee-amount">(+${event.feeAmountFormatted} fees)</span>
+                </div>
+              </div>
+            `).join('') : '<p class="no-events">No events tracked yet. Visit a ticketing site to get started!</p>'}
+          </div>
+        </div>
+
+        <!-- Platform Breakdown -->
+        ${Object.keys(statistics.platformBreakdown).length > 0 ? `
+          <div class="platforms-section">
+            <h3>🏢 Platform Breakdown</h3>
+            <div class="platform-stats">
+              ${Object.entries(statistics.platformBreakdown).map(([platform, stats]) => `
+                <div class="platform-card">
+                  <div class="platform-name">${platform}</div>
+                  <div class="platform-details">
+                    <span>${stats.count} events</span>
+                    <span>${stats.totalSavingsFormatted} fees</span>
+                    <span>${stats.averageFeePercentage}% avg</span>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        ` : ''}
+
+        <!-- Refresh Button -->
+        <div class="actions-section">
+          <button id="refresh-dashboard" class="refresh-btn">🔄 Refresh Data</button>
+          <p class="last-updated">Last updated: ${new Date(data.metadata.lastUpdated).toLocaleString()}</p>
+        </div>
+      </div>
+    `;
+
+    // Add refresh functionality
+    const refreshButton = document.getElementById('refresh-dashboard');
+    if (refreshButton) {
+      refreshButton.onclick = () => {
+        chrome.storage.local.get(TRUFARE_AUTH_STATUS_KEY, (result) => {
+          const authStatus = result[TRUFARE_AUTH_STATUS_KEY];
+          if (authStatus && authStatus.accessToken) {
+            loadDashboardData(authStatus.accessToken);
+          }
+        });
+      };
     }
   };
 

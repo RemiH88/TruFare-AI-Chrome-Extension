@@ -342,6 +342,12 @@ Summary: Successfully implemented complete Phase V dashboard functionality inclu
 **Phase 6: Advanced "Honey-Inspired" Extraction Engine (Iterative Build)
 Goal: Incrementally build a more sophisticated extraction architecture, testing each component thoroughly, especially API strategies which were previously problematic.
 
+**🔑 IMPORTANT - API Credentials Available:**
+- ✅ SeatGeek API credentials: User has confirmed access to SeatGeek API keys
+- ✅ Ticketmaster API credentials: User has confirmed access to Ticketmaster API keys
+- 📝 Note: Request these credentials when implementing Phase 6.3 (Official API Integration Strategies)
+- 🎯 Priority: Use official APIs alongside DOM extraction for maximum reliability and data accuracy
+
 1. Modular Architecture & Strategy Pattern:
 
 a. Action: Refactor extraction logic into a plugin system using an ExtractionStrategy.js interface.

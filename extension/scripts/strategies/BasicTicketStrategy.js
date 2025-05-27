@@ -131,7 +131,19 @@ export class BasicTicketStrategy extends ExtractionStrategy {
       'h1[class*="title"]',                      // Generic title class
       '.event-info h1',                          // Event info section
       '[data-testid*="title"] h1',              // Data testid variants
-      'h1'                                       // Fallback to any h1
+      'h1',                                      // Fallback to any h1
+      // Additional selectors for checkout pages
+      '[data-testid*="event"] h1',              // Event-related elements
+      '[data-testid*="event"] h2',              // Event-related h2 elements
+      '.checkout-event-title',                   // Checkout-specific title
+      '.event-summary h1',                       // Event summary section
+      '.event-summary h2',                       // Event summary h2
+      '.ticket-details h1',                      // Ticket details section
+      '.ticket-details h2',                      // Ticket details h2
+      '[class*="event-name"]',                   // Event name classes
+      '[class*="performer"]',                    // Performer classes
+      '.order-summary h1',                       // Order summary
+      '.order-summary h2'                        // Order summary h2
     ];
     
     data.title = this.extractTextFromSelectors(titleSelectors);
@@ -139,7 +151,7 @@ export class BasicTicketStrategy extends ExtractionStrategy {
     // If title is still generic or empty, try to extract from page structure
     if (!data.title || data.title === 'Unknown Event' || data.title.length < 3) {
       // Look for the main heading that's not "SeatGeek" or generic text
-      const headings = document.querySelectorAll('h1, h2, h3');
+      const headings = document.querySelectorAll('h1, h2, h3, h4');
       for (const heading of headings) {
         const text = heading.textContent.trim();
         if (text && 
@@ -150,6 +162,15 @@ export class BasicTicketStrategy extends ExtractionStrategy {
             text !== 'Mobile tickets' &&
             text !== 'In hand date' &&
             text !== 'Notes from the seller' &&
+            text !== 'Secure Checkout' &&
+            text !== 'Payment' &&
+            text !== 'Delivery' &&
+            text !== 'Credit card' &&
+            text !== 'Credit Card' &&
+            text !== 'Payment method' &&
+            text !== 'Payment Method' &&
+            text !== 'Billing' &&
+            text !== 'Card' &&
             text.length > 2 &&
             !text.includes('$') &&
             !text.toLowerCase().includes('total') &&
@@ -157,19 +178,94 @@ export class BasicTicketStrategy extends ExtractionStrategy {
             !text.toLowerCase().includes('billing') &&
             !text.toLowerCase().includes('mobile') &&
             !text.toLowerCase().includes('notes') &&
-            !text.toLowerCase().includes('hand date')) {
+            !text.toLowerCase().includes('hand date') &&
+            !text.toLowerCase().includes('checkout') &&
+            !text.toLowerCase().includes('payment') &&
+            !text.toLowerCase().includes('delivery') &&
+            !text.toLowerCase().includes('credit') &&
+            !text.toLowerCase().includes('card') &&
+            !text.toLowerCase().includes('method')) {
           data.title = text;
           this.log('Found title in heading', { title: data.title });
           break;
         }
       }
     }
-    
-    // If still no good title, try to extract from URL or page context
+
+    // Enhanced: Try to extract from URL parameters (checkout pages often have event info in URL)
     if (!data.title || data.title === 'Unknown Event' || data.title.includes('Billing') || data.title.length < 3) {
-      // Try to extract from URL parameters or page metadata
       const url = window.location.href;
       const urlParams = new URLSearchParams(window.location.search);
+      
+      this.log('Attempting URL-based title extraction', { url, urlParams: Object.fromEntries(urlParams) });
+      
+      // Check for event ID in URL and try to find corresponding event info on page
+      const eventId = urlParams.get('eid') || urlParams.get('event_id');
+      if (eventId) {
+        this.log('Found event ID in URL', { eventId });
+        // Look for any text on the page that might be the event title
+        // This is more aggressive - look for any substantial text that could be an event name
+        const allText = document.body.textContent || '';
+        const lines = allText.split('\n').map(line => line.trim()).filter(line => line.length > 3);
+        
+        for (const line of lines) {
+          // Look for lines that could be event titles (artist names, event names)
+          if (line.length > 3 && line.length < 100 && // Reasonable length
+              !line.includes('$') && // Not a price
+              !line.toLowerCase().includes('checkout') &&
+              !line.toLowerCase().includes('billing') &&
+              !line.toLowerCase().includes('payment') &&
+              !line.toLowerCase().includes('total') &&
+              !line.toLowerCase().includes('fee') &&
+              !line.toLowerCase().includes('seatgeek') &&
+              !line.toLowerCase().includes('secure') &&
+              !line.toLowerCase().includes('order') &&
+              !line.toLowerCase().includes('summary') &&
+              !line.toLowerCase().includes('mobile') &&
+              !line.toLowerCase().includes('ticket') &&
+              !line.toLowerCase().includes('delivery') &&
+              !line.toLowerCase().includes('notes') &&
+              !line.toLowerCase().includes('seller') &&
+              !line.toLowerCase().includes('hand date') &&
+              !line.toLowerCase().includes('credit') &&
+              !line.toLowerCase().includes('card') &&
+              !line.toLowerCase().includes('method') &&
+              !line.toLowerCase().includes('visa') &&
+              !line.toLowerCase().includes('mastercard') &&
+              !line.toLowerCase().includes('american express') &&
+              !line.toLowerCase().includes('discover') &&
+              !/^\d+$/.test(line) && // Not just numbers
+              !/^[A-Z]{2,}$/.test(line) && // Not all caps abbreviations
+              line.split(' ').length <= 6) { // Not too many words (likely not a sentence)
+            
+            // Additional validation - check if this could be an artist/event name
+            const words = line.split(' ');
+            const hasCapitalizedWords = words.some(word => word.charAt(0) === word.charAt(0).toUpperCase());
+            
+            // Enhanced validation: check if it looks like an artist/event name
+            const looksLikeEventName = (
+              hasCapitalizedWords && 
+              !line.toLowerCase().includes('information') &&
+              !line.toLowerCase().includes('details') &&
+              !line.toLowerCase().includes('section') &&
+              !line.toLowerCase().includes('row') &&
+              !line.toLowerCase().includes('seat') &&
+              !line.toLowerCase().includes('quantity') &&
+              !line.toLowerCase().includes('price') &&
+              !line.toLowerCase().includes('each') &&
+              !line.toLowerCase().includes('incl') &&
+              !line.toLowerCase().includes('fees') &&
+              !line.toLowerCase().includes('taxes')
+            );
+            
+            if (looksLikeEventName) {
+              data.title = line;
+              this.log('Extracted title from page text analysis', { title: data.title });
+              break;
+            }
+          }
+        }
+      }
       
       // Look for event info in URL or page title
       const pageTitle = document.title;
@@ -195,7 +291,8 @@ export class BasicTicketStrategy extends ExtractionStrategy {
             if (extractedTitle.length > 2 && 
                 !extractedTitle.toLowerCase().includes('billing') &&
                 !extractedTitle.toLowerCase().includes('checkout') &&
-                !extractedTitle.toLowerCase().includes('seatgeek')) {
+                !extractedTitle.toLowerCase().includes('seatgeek') &&
+                !extractedTitle.toLowerCase().includes('secure')) {
               data.title = extractedTitle;
               this.log('Extracted title from page title with pattern', { 
                 pattern: pattern.toString(), 
@@ -257,17 +354,22 @@ export class BasicTicketStrategy extends ExtractionStrategy {
           let venue = match[1].trim();
           this.log('Raw venue match before cleaning', { rawVenue: venue });
           
-          // Clean up common artifacts more aggressively
+          // Enhanced cleaning for common artifacts
           venue = venue.replace(/pmDetailsSec\s*/gi, ''); // Remove DOM artifacts (case insensitive)
           venue = venue.replace(/^[A-Z]\s+/, ''); // Remove single letter followed by space at start
           venue = venue.replace(/^D\s*/, ''); // Remove "D" at start specifically
           venue = venue.replace(/^[A-Z]{1,2}\s+/, ''); // Remove 1-2 capital letters followed by space at start
           venue = venue.replace(/^\w\s+/, ''); // Remove any single word character followed by space
+          venue = venue.replace(/^ow\s*/i, ''); // Remove "ow" at start (from your example)
+          venue = venue.replace(/^[a-z]{1,3}\s*/i, ''); // Remove 1-3 lowercase letters at start
           
           // Additional cleaning for common SeatGeek artifacts
           venue = venue.replace(/^[a-z]\s*/i, ''); // Remove single letter (any case) at start
           venue = venue.replace(/^[A-Z][a-z]*Sec\s*/i, ''); // Remove section-like prefixes
           venue = venue.replace(/^Details\s*/i, ''); // Remove "Details" prefix
+          
+          // Clean up any remaining artifacts at the beginning
+          venue = venue.replace(/^[^A-Z]*([A-Z])/, '$1'); // Remove everything before the first capital letter
           
           // Trim again after cleaning
           venue = venue.trim();
@@ -298,7 +400,7 @@ export class BasicTicketStrategy extends ExtractionStrategy {
     // If date not found, try to extract from page text
     if (!data.date) {
       const bodyText = document.body.textContent || '';
-      // Look for patterns like "Fri Jun 20 at 8:00pm"
+      // Look for patterns like "Fri Jun 20 at 8:00pm" or "Sat Aug 23 at 8:00pm"
       const datePattern = /((?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s+\d{1,2}\s+at\s+\d{1,2}:\d{2}(?:am|pm))/i;
       const match = bodyText.match(datePattern);
       if (match) {

@@ -16,8 +16,30 @@ try {
 }
 
 const express = require('express');
+const cors = require('cors');
 const app = express();
 const PORT = process.env.PORT || 3000;
+
+// CORS configuration for Chrome extension
+const corsOptions = {
+  origin: [
+    'https://seatgeek.com',
+    'https://www.seatgeek.com',
+    'https://ticketmaster.com',
+    'https://www.ticketmaster.com',
+    'https://stubhub.com',
+    'https://www.stubhub.com',
+    'chrome-extension://*', // Allow all Chrome extensions
+    'http://localhost:3000', // For development
+    'http://127.0.0.1:3000'  // For development
+  ],
+  credentials: true,
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With']
+};
+
+// Apply CORS middleware
+app.use(cors(corsOptions));
 
 // Middleware for parsing JSON bodies
 app.use(express.json());

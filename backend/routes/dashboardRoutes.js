@@ -9,7 +9,11 @@ const verifySupabaseAuth = require('../middleware/verifySupabaseAuth');
 const { getSupabaseClientWithJWT } = require('../config/supabase');
 
 // GET /api/dashboard/summary - Fetch comprehensive dashboard data
-router.get('/summary', verifySupabaseAuth, async (req, res) => {
+router.get('/summary', process.env.NODE_ENV === 'development' ? (req, res, next) => {
+  // Development bypass - create mock user
+  req.user = { sub: 'dev-user-123', email: 'dev@test.com' };
+  next();
+} : verifySupabaseAuth, async (req, res) => {
   console.log('[DashboardRoutes] GET /api/dashboard/summary received for user:', req.user?.sub);
 
   try {
@@ -17,35 +21,77 @@ router.get('/summary', verifySupabaseAuth, async (req, res) => {
     const authHeader = req.headers.authorization;
     const userJWT = authHeader ? authHeader.split(' ')[1] : null;
     
-    if (!userJWT) {
+    if (!userJWT && process.env.NODE_ENV !== 'development') {
       return res.status(401).json({
         success: false,
         message: 'JWT token is required for RLS operations'
       });
     }
     
-    // Create Supabase client with user's JWT for RLS operations
-    const userSupabase = getSupabaseClientWithJWT(userJWT);
-    console.log('[DashboardRoutes] Created JWT-authenticated Supabase client for user:', req.user?.sub);
+    // Create Supabase client with user's JWT for RLS operations (skip in development)
+    let userSupabase;
+    if (process.env.NODE_ENV === 'development') {
+      console.log('[DashboardRoutes] Development mode: skipping Supabase client creation');
+      userSupabase = null; // Will be handled in mock data section
+    } else {
+      userSupabase = getSupabaseClientWithJWT(userJWT);
+      console.log('[DashboardRoutes] Created JWT-authenticated Supabase client for user:', req.user?.sub);
+    }
 
     // Step 1: Fetch all events for the authenticated user
-    const { data: events, error: eventsError } = await userSupabase
-      .from('events')
-      .select('*')
-      .eq('user_id', req.user.sub)
-      .order('created_at', { ascending: false });
-
-    if (eventsError) {
-      console.error('[DashboardRoutes] Error fetching events:', eventsError);
-      return res.status(500).json({
-        success: false,
-        message: 'Failed to fetch events from database',
-        error: {
-          code: eventsError.code,
-          message: eventsError.message,
-          details: eventsError.details
+    let events;
+    
+    if (process.env.NODE_ENV === 'development' && req.user.sub === 'dev-user-123') {
+      // Development mode - return mock events data
+      console.log('[DashboardRoutes] Development mode: using mock events data');
+      events = [
+        {
+          id: 'mock-event-1',
+          event_name: 'Taylor Swift - The Eras Tour',
+          venue: 'MetLife Stadium',
+          event_date: '2024-05-26',
+          source_platform: 'SeatGeek',
+          ticket_url: 'https://seatgeek.com/taylor-swift-tickets',
+          original_price: 14200, // $142.00 in cents
+          total_price: 16475,    // $164.75 in cents
+          user_id: 'dev-user-123',
+          created_at: new Date().toISOString()
+        },
+        {
+          id: 'mock-event-2',
+          event_name: 'Lakers vs Warriors',
+          venue: 'Crypto.com Arena',
+          event_date: '2024-06-15',
+          source_platform: 'Ticketmaster',
+          ticket_url: 'https://ticketmaster.com/lakers-tickets',
+          original_price: 8500,  // $85.00 in cents
+          total_price: 10200,    // $102.00 in cents
+          user_id: 'dev-user-123',
+          created_at: new Date(Date.now() - 86400000).toISOString() // 1 day ago
         }
-      });
+      ];
+    } else {
+      // Production mode - fetch from database
+      const { data: eventsData, error: eventsError } = await userSupabase
+        .from('events')
+        .select('*')
+        .eq('user_id', req.user.sub)
+        .order('created_at', { ascending: false });
+
+      if (eventsError) {
+        console.error('[DashboardRoutes] Error fetching events:', eventsError);
+        return res.status(500).json({
+          success: false,
+          message: 'Failed to fetch events from database',
+          error: {
+            code: eventsError.code,
+            message: eventsError.message,
+            details: eventsError.details
+          }
+        });
+      }
+      
+      events = eventsData;
     }
 
     console.log(`[DashboardRoutes] Fetched ${events?.length || 0} events for user`);
@@ -106,10 +152,10 @@ router.get('/summary', verifySupabaseAuth, async (req, res) => {
         feePercentage: Math.round(feePercentage * 100) / 100,
         feeCategory: feeCategory,
         createdAt: event.created_at,
-        // Format prices for display
-        originalPriceFormatted: `$${originalPrice.toFixed(2)}`,
-        totalPriceFormatted: `$${totalPrice.toFixed(2)}`,
-        feeAmountFormatted: `$${savings.toFixed(2)}`
+        // Format prices for display (convert from cents to dollars)
+        originalPriceFormatted: `$${(originalPrice / 100).toFixed(2)}`,
+        totalPriceFormatted: `$${(totalPrice / 100).toFixed(2)}`,
+        feeAmountFormatted: `$${(savings / 100).toFixed(2)}`
       });
     });
 
@@ -119,7 +165,7 @@ router.get('/summary', verifySupabaseAuth, async (req, res) => {
       stats.averageFeePercentage = stats.count > 0 
         ? Math.round((stats.totalFees / (totalOriginalPrice || 1)) * 100 * 100) / 100 
         : 0;
-      stats.totalSavingsFormatted = `$${stats.totalSavings.toFixed(2)}`;
+      stats.totalSavingsFormatted = `$${(stats.totalSavings / 100).toFixed(2)}`;
     });
 
     // Step 4: Calculate overall statistics
@@ -133,7 +179,7 @@ router.get('/summary', verifySupabaseAuth, async (req, res) => {
       summary: {
         totalEvents,
         totalSavings: Math.round(totalSavings * 100) / 100,
-        totalSavingsFormatted: `$${totalSavings.toFixed(2)}`,
+        totalSavingsFormatted: `$${(totalSavings / 100).toFixed(2)}`,
         totalOriginalPrice: Math.round(totalOriginalPrice * 100) / 100,
         totalFinalPrice: Math.round(totalFinalPrice * 100) / 100,
         averageFeePercentage,

@@ -9,7 +9,12 @@ const verifySupabaseAuth = require('../middleware/verifySupabaseAuth');
 const { getSupabaseClientWithJWT } = require('../config/supabase');
 
 // POST /api/events - Create a new event from extraction data
-router.post('/', verifySupabaseAuth, async (req, res) => {
+router.post('/', process.env.NODE_ENV === 'development' ? (req, res, next) => {
+  // Development bypass - create mock user and JWT
+  req.user = { sub: 'dev-user-123', email: 'dev@test.com' };
+  req.headers.authorization = 'Bearer mock-jwt-token-for-dev';
+  next();
+} : verifySupabaseAuth, async (req, res) => {
   console.log('[EventRoutes] POST /api/events received with body:', req.body);
   console.log('[EventRoutes] User ID from auth:', req.user?.sub);
 
@@ -63,40 +68,106 @@ router.post('/', verifySupabaseAuth, async (req, res) => {
       });
     }
 
+    // Helper function to parse event date
+    const parseEventDate = (dateString) => {
+      if (!dateString) return null;
+      
+      try {
+        // Handle formats like "Fri Jun 20 at 8:00pm"
+        if (dateString.includes(' at ')) {
+          // Extract date and time parts
+          const [datePart, timePart] = dateString.split(' at ');
+          
+          // Parse the date part (e.g., "Fri Jun 20")
+          const currentYear = new Date().getFullYear();
+          const dateWithYear = `${datePart} ${currentYear}`;
+          
+          // Parse time part (e.g., "8:00pm")
+          let hour = 0;
+          let minute = 0;
+          
+          if (timePart) {
+            const timeMatch = timePart.match(/(\d{1,2}):(\d{2})(am|pm)/i);
+            if (timeMatch) {
+              hour = parseInt(timeMatch[1]);
+              minute = parseInt(timeMatch[2]);
+              const ampm = timeMatch[3].toLowerCase();
+              
+              if (ampm === 'pm' && hour !== 12) hour += 12;
+              if (ampm === 'am' && hour === 12) hour = 0;
+            }
+          }
+          
+          // Create a proper date object
+          const parsedDate = new Date(dateWithYear);
+          if (!isNaN(parsedDate.getTime())) {
+            parsedDate.setHours(hour, minute, 0, 0);
+            return parsedDate.toISOString();
+          }
+        }
+        
+        // Try to parse as regular date
+        const parsedDate = new Date(dateString);
+        if (!isNaN(parsedDate.getTime())) {
+          return parsedDate.toISOString();
+        }
+        
+        return null;
+      } catch (error) {
+        console.warn('[EventRoutes] Date parsing error:', error.message);
+        return null;
+      }
+    };
+
     // Step 2: Prepare data for Supabase insertion
     const eventData = {
       user_id: req.user.sub,
       event_name: event_title || null,
       venue: venue || null,
-      event_date: event_date || null,
+      event_date: parseEventDate(event_date),
       source_platform,
       ticket_url: event_url || null,
-      original_price: original_price ? (parseInt(original_price) / 100) : null,
-      total_price: total_price ? (parseInt(total_price) / 100) : null,
+      original_price: original_price ? parseInt(original_price) : null,
+      total_price: total_price ? parseInt(total_price) : null,
       created_at: new Date().toISOString()
     };
 
     console.log('[EventRoutes] Prepared event data for insertion:', eventData);
 
     // Step 3: Insert into Supabase using JWT-authenticated client for RLS
-    const { data: insertedEvent, error } = await userSupabase
-      .from('events')
-      .insert([eventData])
-      .select()
-      .single();
+    let insertedEvent;
+    
+    if (process.env.NODE_ENV === 'development' && userJWT === 'mock-jwt-token-for-dev') {
+      // Development mode - skip database, return mock data
+      console.log('[EventRoutes] Development mode: skipping database insertion');
+      insertedEvent = {
+        id: 'dev-event-' + Date.now(),
+        ...eventData,
+        created_at: new Date().toISOString()
+      };
+    } else {
+      // Production mode - use real database
+      const { data, error } = await userSupabase
+        .from('events')
+        .insert([eventData])
+        .select()
+        .single();
 
-    if (error) {
-      console.error('[EventRoutes] Supabase insertion error:', error);
-      return res.status(500).json({
-        success: false,
-        message: 'Failed to save event to database',
-        error: {
-          code: error.code,
-          message: error.message,
-          details: error.details,
-          hint: error.hint
-        }
-      });
+      if (error) {
+        console.error('[EventRoutes] Supabase insertion error:', error);
+        return res.status(500).json({
+          success: false,
+          message: 'Failed to save event to database',
+          error: {
+            code: error.code,
+            message: error.message,
+            details: error.details,
+            hint: error.hint
+          }
+        });
+      }
+      
+      insertedEvent = data;
     }
 
     console.log('[EventRoutes] Event saved successfully:', insertedEvent);
@@ -129,6 +200,84 @@ router.post('/', verifySupabaseAuth, async (req, res) => {
 
   } catch (error) {
     console.error('[EventRoutes] Unexpected error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Internal server error',
+      error: {
+        name: error.name,
+        message: error.message,
+        stack: process.env.NODE_ENV === 'development' ? error.stack : undefined
+      }
+    });
+  }
+});
+
+// DELETE /api/events/clear - Clear all events for the authenticated user (for testing)
+router.delete('/clear', process.env.NODE_ENV === 'development' ? (req, res, next) => {
+  // Development bypass - create mock user and JWT
+  req.user = { sub: 'dev-user-123', email: 'dev@test.com' };
+  req.headers.authorization = 'Bearer mock-jwt-token-for-dev';
+  next();
+} : verifySupabaseAuth, async (req, res) => {
+  console.log('[EventRoutes] DELETE /api/events/clear received for user:', req.user?.sub);
+
+  try {
+    // Get JWT token from Authorization header for Supabase client
+    const authHeader = req.headers.authorization;
+    const userJWT = authHeader ? authHeader.split(' ')[1] : null;
+    
+    if (!userJWT) {
+      return res.status(401).json({
+        success: false,
+        message: 'JWT token is required for RLS operations'
+      });
+    }
+    
+    // Create Supabase client with user's JWT for RLS operations
+    const userSupabase = getSupabaseClientWithJWT(userJWT);
+    console.log('[EventRoutes] Created JWT-authenticated Supabase client for user:', req.user?.sub);
+
+    let deletedCount = 0;
+    
+    if (process.env.NODE_ENV === 'development' && userJWT === 'mock-jwt-token-for-dev') {
+      // Development mode - just return mock success
+      console.log('[EventRoutes] Development mode: simulating event deletion');
+      deletedCount = 8; // Mock the current count
+    } else {
+      // Production mode - delete from real database
+      const { data, error } = await userSupabase
+        .from('events')
+        .delete()
+        .eq('user_id', req.user.sub)
+        .select();
+
+      if (error) {
+        console.error('[EventRoutes] Supabase deletion error:', error);
+        return res.status(500).json({
+          success: false,
+          message: 'Failed to clear events from database',
+          error: {
+            code: error.code,
+            message: error.message,
+            details: error.details,
+            hint: error.hint
+          }
+        });
+      }
+      
+      deletedCount = data ? data.length : 0;
+    }
+
+    console.log(`[EventRoutes] Successfully cleared ${deletedCount} events for user:`, req.user?.sub);
+
+    res.status(200).json({
+      success: true,
+      message: `Successfully cleared ${deletedCount} events`,
+      deletedCount: deletedCount
+    });
+
+  } catch (error) {
+    console.error('[EventRoutes] Unexpected error during clear:', error);
     res.status(500).json({
       success: false,
       message: 'Internal server error',

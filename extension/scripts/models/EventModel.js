@@ -51,12 +51,20 @@ export class EventModel {
     let numericPrice = parseFloat(price);
     if (isNaN(numericPrice)) return 0;
     
+    // Debug logging to help identify price conversion issues
+    console.log('[EventModel] Price validation:', { 
+      originalPrice: price, 
+      numericPrice: numericPrice,
+      willConvertToCents: numericPrice < 10000
+    });
+    
     // Assume all extracted prices are in dollars and convert to cents
     // Only exception: if price is already a very large number (>10000), assume it's already in cents
     if (numericPrice < 10000) {
       numericPrice = Math.round(numericPrice * 100);
     }
     
+    console.log('[EventModel] Final price in cents:', numericPrice);
     return Math.max(0, Math.round(numericPrice));
   }
 
@@ -147,16 +155,57 @@ export class EventModel {
   }
 
   /**
+   * Convert to JSON format for serialization and storage
+   * @returns {Object} Serializable object representation
+   */
+  toJSON() {
+    return {
+      eventTitle: this.eventTitle,
+      venue: this.venue,
+      eventDate: this.eventDate,
+      eventUrl: this.eventUrl,
+      sourcePlatform: this.sourcePlatform,
+      basePrice: this.basePrice,
+      totalPrice: this.totalPrice,
+      fees: this.fees,
+      taxes: this.taxes,
+      sectionName: this.sectionName,
+      rowNumber: this.rowNumber,
+      seatNumbers: this.seatNumbers,
+      ticketQuantity: this.ticketQuantity,
+      extractedAt: this.extractedAt,
+      // Computed properties
+      feeAmount: this.getFeeAmount(),
+      feePercentage: this.calculateFeePercentage(),
+      feeCategory: this.getFeeCategory(),
+      basePriceInDollars: this.getBasePriceInDollars(),
+      totalPriceInDollars: this.getTotalPriceInDollars(),
+      isValid: this.isValid()
+    };
+  }
+
+  /**
    * Create EventModel from extracted DOM data
    * @param {Object} extractedData - Raw data from extraction strategies
    * @returns {EventModel} New EventModel instance
    */
   static fromExtractedData(extractedData) {
+    // Safely get current URL - handle both content script and background script contexts
+    let currentUrl = '';
+    try {
+      if (typeof window !== 'undefined' && window.location) {
+        currentUrl = window.location.href;
+      }
+    } catch (e) {
+      // Background script context - URL should be provided in extractedData
+      currentUrl = '';
+    }
+    
     return new EventModel({
       eventTitle: extractedData.title || extractedData.eventTitle,
       venue: extractedData.venue,
       eventDate: extractedData.date || extractedData.eventDate,
-      eventUrl: extractedData.url || window.location.href,
+      eventUrl: extractedData.url || currentUrl,
       sourcePlatform: extractedData.platform || extractedData.sourcePlatform,
       basePrice: extractedData.basePrice || extractedData.originalPrice,
       totalPrice: extractedData.totalPrice || extractedData.finalPrice,

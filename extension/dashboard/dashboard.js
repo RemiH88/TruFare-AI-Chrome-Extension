@@ -93,6 +93,20 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const handleSignIn = async () => {
     console.log("[Dashboard] Attempting Google Sign-In via Chrome OAuth Handler...");
+    
+    // Temporarily disable development bypass to test real authentication
+    // if (window.location.hostname === 'localhost' || window.location.protocol === 'chrome-extension:') {
+    //   console.log("[Dashboard] Development mode: using mock authentication");
+    //   const mockResult = {
+    //     user: { id: 'dev-user-123', email: 'dev@test.com' },
+    //     session: { access_token: 'mock-jwt-token-for-dev', expires_at: Date.now() + 3600000 }
+    //   };
+    //   
+    //   setAuthStatus(mockResult.user, mockResult.session);
+    //   await syncBackendSession(mockResult.session.access_token);
+    //   return;
+    // }
+    
     try {
       // Use our Chrome-specific OAuth handler
       const result = await chromeOAuth.signInWithGoogle();

@@ -1,13 +1,13 @@
 import { getSharedMessage, sharedData } from './shared/sharedModule.js';
-import { BasicTicketStrategy } from './strategies/BasicTicketStrategy.js';
+import { ExtractionEngine } from './ExtractionEngine.js';
 
 // Placeholder for content script logic
 console.log("Content script loaded.");
 console.log("Message from shared module (content script):", getSharedMessage());
 console.log("Shared data version (content script):", sharedData.version);
 
-// Initialize extraction strategy
-const seatGeekStrategy = new BasicTicketStrategy();
+// Initialize advanced extraction engine
+const extractionEngine = new ExtractionEngine();
 
 // --- Messaging Contract with background.js ---
 // Types of messages sent FROM contentScript TO background.js:
@@ -62,8 +62,8 @@ function detectPlatform() {
 }
 
 // --- Price Extraction Logic ---
-function attemptPriceExtraction() {
-  console.log('[ContentScript] Attempting price extraction...');
+async function attemptPriceExtraction() {
+  console.log('[ContentScript] Attempting price extraction with advanced engine...');
   
   const platform = detectPlatform();
   if (!platform) {
@@ -71,25 +71,33 @@ function attemptPriceExtraction() {
     return;
   }
 
-  // Currently only SeatGeek is implemented
-  if (platform === 'SeatGeek') {
-    if (seatGeekStrategy.canExtract()) {
-      console.log('[ContentScript] SeatGeek page supports extraction, starting...');
+  try {
+    // Use the advanced extraction engine
+    console.log('[ContentScript] Starting extraction with engine...');
+    setButtonState('processing'); // Update button to processing state
+    
+    const extractedData = await extractionEngine.extract();
+    
+    if (extractedData) {
+      console.log('[ContentScript] Extraction successful:', {
+        strategy: extractedData.extraction?.strategy,
+        confidence: extractedData.extraction?.confidence,
+        eventTitle: extractedData.eventTitle,
+        basePrice: extractedData.basePrice,
+        totalPrice: extractedData.totalPrice
+      });
       
-      const extractedData = seatGeekStrategy.extract();
-      if (extractedData) {
-        console.log('[ContentScript] Extraction successful:', seatGeekStrategy.getSummary(extractedData));
-        
-        // Send extraction result to background script
-        sendExtractionResult(extractedData);
-      } else {
-        console.log('[ContentScript] Extraction failed or no valid data found');
-      }
+      // Send extraction result to background script
+      sendExtractionResult(extractedData);
     } else {
-      console.log('[ContentScript] SeatGeek page does not support extraction (likely search/home page)');
+      console.log('[ContentScript] Extraction failed - no strategy could extract data');
+      setButtonState('error');
+      showExtractionError('Unable to extract ticket information from this page');
     }
-  } else {
-    console.log(`[ContentScript] ${platform} extraction not yet implemented`);
+  } catch (error) {
+    console.error('[ContentScript] Extraction engine error:', error);
+    setButtonState('error');
+    showExtractionError('Extraction error: ' + error.message);
   }
 }
 
@@ -172,35 +180,65 @@ function showExtractionFeedback(eventSummary) {
 function showExtractionError(error) {
   console.warn('[ContentScript] Showing extraction error to user:', error);
   
-  // Only show error if it's related to authentication (user can act on it)
+  let errorMessage = '';
+  let errorIcon = '⚠️';
+  let backgroundColor = '#ff9800';
+  
+  // Categorize different types of errors for better user feedback
   if (error && error.includes('not authenticated')) {
-    const notification = document.createElement('div');
-    notification.innerHTML = `
-      <div style="
-        position: fixed; 
-        top: 20px; 
-        right: 20px; 
-        background: #ff9800; 
-        color: white; 
-        padding: 12px 16px; 
-        border-radius: 8px; 
-        font-family: Arial, sans-serif; 
-        font-size: 14px; 
-        z-index: 10000;
-        box-shadow: 0 4px 12px rgba(0,0,0,0.3);
-        max-width: 300px;
-      ">
-        <strong>🔒 TruFare</strong><br>
-        <small>Please sign in to save tickets</small>
-      </div>
-    `;
-    
-    document.body.appendChild(notification);
-    
-    setTimeout(() => {
-      notification.remove();
-    }, 4000);
+    errorMessage = 'Please sign in to save tickets';
+    errorIcon = '🔒';
+    backgroundColor = '#ff9800';
+  } else if (error && error.includes('Unable to extract ticket information')) {
+    errorMessage = 'No ticket data found on this page';
+    errorIcon = '🔍';
+    backgroundColor = '#f44336';
+  } else if (error && error.includes('toJSON is not a function')) {
+    errorMessage = 'Data processing error - please try again';
+    errorIcon = '🔧';
+    backgroundColor = '#f44336';
+  } else if (error && error.includes('validation failed')) {
+    errorMessage = 'Invalid ticket data detected';
+    errorIcon = '❌';
+    backgroundColor = '#f44336';
+  } else if (error && error.includes('Extraction error:')) {
+    errorMessage = 'Extraction failed - page may not be supported';
+    errorIcon = '🚫';
+    backgroundColor = '#f44336';
+  } else {
+    // Generic error message for unknown errors
+    errorMessage = 'Unable to process ticket data';
+    errorIcon = '⚠️';
+    backgroundColor = '#ff9800';
   }
+  
+  // Show user-friendly error notification
+  const notification = document.createElement('div');
+  notification.innerHTML = `
+    <div style="
+      position: fixed; 
+      top: 20px; 
+      right: 20px; 
+      background: ${backgroundColor}; 
+      color: white; 
+      padding: 12px 16px; 
+      border-radius: 8px; 
+      font-family: Arial, sans-serif; 
+      font-size: 14px; 
+      z-index: 10000;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+      max-width: 300px;
+    ">
+      <strong>${errorIcon} TruFare</strong><br>
+      <small>${errorMessage}</small>
+    </div>
+  `;
+  
+  document.body.appendChild(notification);
+  
+  setTimeout(() => {
+    notification.remove();
+  }, 4000);
 }
 
 // --- Platform Announcement (Legacy) ---
@@ -376,59 +414,78 @@ function createFloatingButton() {
   console.log("Enhanced floating button created and added to page.");
 }
 
-// Smart availability checking
-function isExtractionAvailable() {
+// Smart availability checking using extraction engine
+async function isExtractionAvailable() {
   const platform = detectPlatform();
   if (!platform) return false;
   
-  // For SeatGeek, use the existing canExtract logic
-  if (platform === 'SeatGeek') {
-    return seatGeekStrategy.canExtract();
-  }
-  
-  // For other platforms, implement basic URL-based checking
-  const url = window.location.href.toLowerCase();
-  const pathname = window.location.pathname.toLowerCase();
-  
-  switch(platform) {
-    case 'Ticketmaster':
-      // Available on event pages and checkout
-      return pathname.includes('/event/') || 
-             pathname.includes('/checkout') || 
-             pathname.includes('/purchase');
-             
-    case 'StubHub':
-      // Available on event pages and checkout
-      return pathname.includes('/event/') || 
-             pathname.includes('/checkout') || 
-             pathname.includes('/listing/');
-             
-    case 'LiveNation':
-      // Available on event pages and checkout
-      return pathname.includes('/event/') || 
-             pathname.includes('/checkout') || 
-             pathname.includes('/purchase');
-             
-    case 'Vivid Seats':
-      // Available on event pages and checkout
-      return pathname.includes('/event/') || 
-             pathname.includes('/checkout') || 
-             pathname.includes('/tickets/');
-             
-    default:
-      return false;
+  try {
+    // Test if any strategy can handle the current page
+    const testResults = await extractionEngine.testStrategies();
+    
+    // Return true if any strategy can handle the current context
+    const canExtract = Object.values(testResults).some(result => result.canHandle);
+    
+    console.log('[ContentScript] Extraction availability check:', {
+      platform,
+      canExtract,
+      availableStrategies: Object.keys(testResults).filter(name => testResults[name].canHandle)
+    });
+    
+    return canExtract;
+  } catch (error) {
+    console.error('[ContentScript] Error testing extraction availability:', error);
+    
+    // Fallback to basic URL-based checking
+    const url = window.location.href.toLowerCase();
+    const pathname = window.location.pathname.toLowerCase();
+    
+    switch(platform) {
+      case 'SeatGeek':
+        return pathname.includes('/events/') || 
+               pathname.includes('/checkout') || 
+               url.includes('test-seatgeek-page.html');
+               
+      case 'Ticketmaster':
+        return pathname.includes('/event/') || 
+               pathname.includes('/checkout') || 
+               pathname.includes('/purchase');
+               
+      case 'StubHub':
+        return pathname.includes('/event/') || 
+               pathname.includes('/checkout') || 
+               pathname.includes('/listing/');
+               
+      case 'LiveNation':
+        return pathname.includes('/event/') || 
+               pathname.includes('/checkout') || 
+               pathname.includes('/purchase');
+               
+      case 'Vivid Seats':
+        return pathname.includes('/event/') || 
+               pathname.includes('/checkout') || 
+               pathname.includes('/tickets/');
+               
+      default:
+        return false;
+    }
   }
 }
 
-function updateButtonAvailability() {
+async function updateButtonAvailability() {
   const button = document.getElementById('trufare-floating-button');
   if (!button) return;
   
-  const isAvailable = isExtractionAvailable();
-  
-  if (isAvailable) {
-    setButtonState('available');
-  } else {
+  try {
+    const isAvailable = await isExtractionAvailable();
+    
+    if (isAvailable) {
+      setButtonState('available');
+    } else {
+      setButtonState('unavailable');
+    }
+  } catch (error) {
+    console.error('[ContentScript] Error updating button availability:', error);
     setButtonState('unavailable');
   }
 }
@@ -505,7 +562,16 @@ function setButtonState(state) {
       button.style.opacity = '1';
       button.style.pointerEvents = 'auto'; // Re-enable clicking
       if (img) img.style.animation = 'none';
-      showButtonTooltip('Please sign in to save tickets');
+      
+      // Check authentication status to show appropriate error message
+      chrome.storage.local.get('trufareAuthStatus', (result) => {
+        const authStatus = result.trufareAuthStatus;
+        if (authStatus && authStatus.isAuthenticated) {
+          showButtonTooltip('Unable to extract ticket data from this page');
+        } else {
+          showButtonTooltip('Please sign in to save tickets');
+        }
+      });
       
       // Reset to availability check after 4 seconds
       setTimeout(() => updateButtonAvailability(), 4000);
@@ -579,10 +645,8 @@ function initialize() {
     // Create floating button only on supported platforms
     createFloatingButton();
     
-    // Auto-attempt extraction on page load (for supported pages)
-    setTimeout(() => {
-      attemptPriceExtraction();
-    }, 2000); // Wait 2 seconds for page to load
+    // Note: Removed automatic extraction on page load to prevent duplicate entries
+    // Extraction now only happens when user clicks the TruFare button
     
     // Set up page change detection for single-page applications
     let currentUrl = window.location.href;
@@ -594,10 +658,7 @@ function initialize() {
         // Update button availability for new page
         setTimeout(() => {
           updateButtonAvailability();
-          // Auto-attempt extraction if available
-          if (isExtractionAvailable()) {
-            attemptPriceExtraction();
-          }
+          // Note: Removed auto-extraction on URL change to prevent duplicates
         }, 1000); // Wait 1 second after URL change
       }
     }, 1000);

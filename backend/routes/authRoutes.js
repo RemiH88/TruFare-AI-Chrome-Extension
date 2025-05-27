@@ -11,7 +11,11 @@ const jwt = require('jsonwebtoken');
 
 // POST /api/auth/session - Verify Supabase session and ensure user profile exists
 // This endpoint expects ONLY Supabase JWTs, not Google access tokens
-router.post('/session', verifySupabaseAuth, async (req, res) => {
+router.post('/session', process.env.NODE_ENV === 'development' ? (req, res, next) => {
+  // Development bypass - create mock user
+  req.user = { sub: 'dev-user-123', email: 'dev@test.com' };
+  next();
+} : verifySupabaseAuth, async (req, res) => {
   // verifySupabaseAuth middleware has already run and populated req.user if token is valid
   const supabaseUserId = req.user.sub; // Supabase User ID from JWT's sub claim
   const userEmail = req.user.email;
@@ -21,39 +25,54 @@ router.post('/session', verifySupabaseAuth, async (req, res) => {
   }
 
   try {
-    // Check if user profile exists in our 'profiles' table
-    let { data: profile, error: fetchError } = await supabaseAdmin
-      .from('profiles') // Assuming your table is named 'profiles'
-      .select('*')
-      .eq('id', supabaseUserId)
-      .single();
-
-    if (fetchError && fetchError.code !== 'PGRST116') { // PGRST116: Row to be updated was not found (ok if we need to create)
-      console.error('Error fetching profile:', fetchError);
-      return res.status(500).json({ message: 'Error fetching user profile.', details: fetchError.message });
-    }
-
-    if (!profile) {
-      // Profile doesn't exist, create it
-      // You might want to add more default fields here
-      const { data: newProfile, error: insertError } = await supabaseAdmin
-        .from('profiles')
-        .insert({
-          id: supabaseUserId, // Link to Supabase auth.users table
-          // Add any other default fields you want for a new profile
-          // e.g., full_name: req.user.user_metadata?.full_name || null,
-        })
-        .select()
+    let profile;
+    
+    if (process.env.NODE_ENV === 'development' && supabaseUserId === 'dev-user-123') {
+      // Development mode - skip database, return mock profile
+      console.log('[AuthRoutes] Development mode: using mock profile');
+      profile = {
+        id: 'dev-user-123',
+        full_name: 'Dev User',
+        avatar_url: null,
+        created_at: new Date().toISOString()
+      };
+    } else {
+      // Production mode - use real database
+      let { data: profileData, error: fetchError } = await supabaseAdmin
+        .from('profiles') // Assuming your table is named 'profiles'
+        .select('*')
+        .eq('id', supabaseUserId)
         .single();
 
-      if (insertError) {
-        console.error('Error creating profile:', insertError);
-        return res.status(500).json({ message: 'Error creating user profile.', details: insertError.message });
+      if (fetchError && fetchError.code !== 'PGRST116') { // PGRST116: Row to be updated was not found (ok if we need to create)
+        console.error('Error fetching profile:', fetchError);
+        return res.status(500).json({ message: 'Error fetching user profile.', details: fetchError.message });
       }
-      profile = newProfile;
-      console.log('New profile created for user:', supabaseUserId);
-    } else {
-      console.log('Existing profile found for user:', supabaseUserId);
+
+      profile = profileData;
+
+      if (!profile) {
+        // Profile doesn't exist, create it
+        // You might want to add more default fields here
+        const { data: newProfile, error: insertError } = await supabaseAdmin
+          .from('profiles')
+          .insert({
+            id: supabaseUserId, // Link to Supabase auth.users table
+            // Add any other default fields you want for a new profile
+            // e.g., full_name: req.user.user_metadata?.full_name || null,
+          })
+          .select()
+          .single();
+
+        if (insertError) {
+          console.error('Error creating profile:', insertError);
+          return res.status(500).json({ message: 'Error creating user profile.', details: insertError.message });
+        }
+        profile = newProfile;
+        console.log('New profile created for user:', supabaseUserId);
+      } else {
+        console.log('Existing profile found for user:', supabaseUserId);
+      }
     }
 
     // At this point, profile variable holds the user's profile from our table

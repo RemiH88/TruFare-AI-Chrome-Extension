@@ -53,19 +53,19 @@ For enabling Google Sign-In.
 
 ### 3. AI Model API Keys
 
-For the conversational AI assistant (primary is OpenAI for V1).
+For the conversational AI assistant (primary is Anthropic Claude for V1).
 
-*   **OpenAI API Key**
-    *   Description: Authentication key for accessing OpenAI API (e.g., GPT-4 Turbo).
-    *   How to obtain: [OpenAI API Keys page](https://platform.openai.com/account/api-keys).
-    *   ⚠️ **Security Note:** CRITICAL. Store securely as a backend environment variable (e.g., `OPENAI_API_KEY`). All API calls to OpenAI should be proxied through your backend.
+*   **Anthropic API Key**
+    *   Description: Authentication key for accessing Anthropic Claude API (Claude Sonnet 3.5).
+    *   How to obtain: [Anthropic Console](https://console.anthropic.com/settings/keys).
+    *   ⚠️ **Security Note:** CRITICAL. Store securely as a backend environment variable (e.g., `ANTHROPIC_API_KEY`). All API calls to Anthropic should be proxied through your backend.
     *   Where used: Backend service that handles AI chat requests.
 
-*   **Anthropic API Key (Alternative)**
-    *   Description: Authentication key for Anthropic Claude API (if chosen as an alternative).
-    *   How to obtain: [Anthropic Console](https://console.anthropic.com/settings/keys).
-    *   ⚠️ **Security Note:** CRITICAL. Store securely as a backend environment variable (e.g., `ANTHROPIC_API_KEY`). Proxy calls through your backend.
-    *   Where used: Backend service for AI chat if using Anthropic.
+*   **OpenAI API Key (Alternative)**
+    *   Description: Authentication key for accessing OpenAI API (e.g., GPT-4 Turbo) if chosen as an alternative.
+    *   How to obtain: [OpenAI API Keys page](https://platform.openai.com/account/api-keys).
+    *   ⚠️ **Security Note:** CRITICAL. Store securely as a backend environment variable (e.g., `OPENAI_API_KEY`). Proxy calls through your backend.
+    *   Where used: Backend service for AI chat if using OpenAI.
 
 ### 4. External Service API Keys (for Official API Extraction Strategies - V1)
 
@@ -120,6 +120,6 @@ These are **not strictly required for the initial core V1 launch** as per the pr
 ## Provisioning and Validation
 
 *   **Secure Sharing:** When these credentials need to be shared with team members or for CI/CD setups, use a secure method (e.g., password manager sharing, encrypted communication).
-*   **Validation:** Before fully integrating, set up a simple test or script to validate that each credential/API key is working correctly with its respective service (e.g., a basic Supabase client connection, a simple OpenAI API call from the backend).
+*   **Validation:** Before fully integrating, set up a simple test or script to validate that each credential/API key is working correctly with its respective service (e.g., a basic Supabase client connection, a simple Anthropic Claude API call from the backend).
 
 This template provides a comprehensive list for TruFare V1. Adjust as needed based on the final V1 feature set and technology choices. 

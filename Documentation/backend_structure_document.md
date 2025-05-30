@@ -115,7 +115,7 @@ RESTful API design with API versioning (e.g., `/api/v1/...`). Standardized error
         *   `GET /dashboard/summary`: Retrieves tracked events for the authenticated user. **This endpoint will calculate and include `feePercentage` and `feeCategory` (Low/Medium/High) for each event on the fly.** Returns event list with pricing and fee category information.
         *   `DELETE /events/{eventId}`: Allows a user to delete a tracked event.
     *   **AI Assistant Endpoint (e.g., `/api/v1/ai/...`):**
-        *   `POST /chat`: Receives user queries and relevant context (e.g., extracted event data from current page, conversation history). Interacts with OpenAI GPT-4 Turbo and returns the assistant's response. Conversation history might be passed in the request or retrieved server-side based on a `conversation_id`.
+        *   `POST /chat`: Receives user queries and relevant context (e.g., extracted event data from current page, conversation history). Interacts with Anthropic Claude Sonnet 3.5 and returns the assistant's response. Conversation history might be passed in the request or retrieved server-side based on a `conversation_id`.
     *   **Notification Endpoints (Basic for V1 - e.g., `/api/v1/notifications`):**
         *   `GET /notifications`: Retrieves notifications for the user.
         *   `POST /notifications/{notificationId}/read`: Marks a notification as read.
@@ -128,7 +128,7 @@ RESTful API design with API versioning (e.g., `/api/v1/...`). Standardized error
 
 *   **Serverless Functions (Supabase Edge Functions):** Used for:
     *   Backend API endpoint logic.
-    *   Proxying requests to OpenAI for the AI assistant.
+    *   Proxying requests to Anthropic Claude for the AI assistant.
     *   Potential data scraping tasks (see Data Scraping Strategy).
 *   **Caching:** Basic caching strategies might be employed for frequently accessed, non-user-specific data if performance analysis deems it necessary. CDN for frontend assets is handled by extension packaging.
 

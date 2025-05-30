@@ -356,6 +356,8 @@ document.addEventListener('DOMContentLoaded', () => {
         <!-- Refresh Button -->
         <div class="actions-section">
           <button id="refresh-dashboard" class="refresh-btn">🔄 Refresh Data</button>
+          <button id="triggerPriceCheck" class="price-check-btn">🔍 Check Prices Now</button>
+          <button id="testNotificationBtn" class="test-btn">🔔 Test Notifications</button>
           <p class="last-updated">Last updated: ${new Date(data.metadata.lastUpdated).toLocaleString()}</p>
         </div>
       </div>
@@ -372,6 +374,18 @@ document.addEventListener('DOMContentLoaded', () => {
           }
         });
       };
+    }
+
+    // Add price monitoring functionality
+    const triggerPriceCheck = document.getElementById('triggerPriceCheck');
+    if (triggerPriceCheck) {
+      triggerPriceCheck.onclick = handleTriggerPriceCheck;
+    }
+
+    // Add notification test functionality
+    const testNotificationBtn = document.getElementById('testNotificationBtn');
+    if (testNotificationBtn) {
+      testNotificationBtn.onclick = handleTestNotification;
     }
   };
 
@@ -418,4 +432,104 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
-}); 
+});
+
+/**
+ * Handle manual price check trigger
+ */
+async function handleTriggerPriceCheck() {
+  try {
+    const triggerBtn = document.getElementById('triggerPriceCheck');
+    if (triggerBtn) {
+      triggerBtn.textContent = 'Checking...';
+      triggerBtn.disabled = true;
+    }
+
+    console.log('🔍 Triggering manual price check...');
+    
+    // Send message to background script
+    const response = await chrome.runtime.sendMessage({
+      type: 'TRIGGER_PRICE_CHECK'
+    });
+
+    if (response.success) {
+      console.log('✅ Price check completed successfully');
+      
+      // Update button
+      if (triggerBtn) {
+        triggerBtn.textContent = '✅ Check Complete';
+        setTimeout(() => {
+          triggerBtn.textContent = 'Check Prices Now';
+          triggerBtn.disabled = false;
+        }, 2000);
+      }
+
+      // Refresh dashboard data after price check
+      setTimeout(() => {
+        loadDashboard();
+      }, 1000);
+
+    } else {
+      throw new Error(response.error || 'Price check failed');
+    }
+
+  } catch (error) {
+    console.error('❌ Error triggering price check:', error);
+    
+    const triggerBtn = document.getElementById('triggerPriceCheck');
+    if (triggerBtn) {
+      triggerBtn.textContent = '❌ Error';
+      setTimeout(() => {
+        triggerBtn.textContent = 'Check Prices Now';
+        triggerBtn.disabled = false;
+      }, 2000);
+    }
+  }
+}
+
+/**
+ * Handle test notification
+ */
+async function handleTestNotification() {
+  try {
+    const testBtn = document.getElementById('testNotificationBtn');
+    if (testBtn) {
+      testBtn.textContent = 'Testing...';
+      testBtn.disabled = true;
+    }
+
+    console.log('🧪 Testing notification system...');
+    
+    // Send message to background script to fetch notifications
+    const response = await chrome.runtime.sendMessage({
+      type: 'GET_NOTIFICATIONS'
+    });
+
+    if (response.success) {
+      console.log('✅ Notification test completed');
+      
+      if (testBtn) {
+        testBtn.textContent = '✅ Test Complete';
+        setTimeout(() => {
+          testBtn.textContent = 'Test Notification';
+          testBtn.disabled = false;
+        }, 2000);
+      }
+
+    } else {
+      throw new Error(response.error || 'Notification test failed');
+    }
+
+  } catch (error) {
+    console.error('❌ Error testing notifications:', error);
+    
+    const testBtn = document.getElementById('testNotificationBtn');
+    if (testBtn) {
+      testBtn.textContent = '❌ Error';
+      setTimeout(() => {
+        testBtn.textContent = 'Test Notification';
+        testBtn.disabled = false;
+      }, 2000);
+    }
+  }
+} 

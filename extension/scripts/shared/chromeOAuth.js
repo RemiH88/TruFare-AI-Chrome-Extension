@@ -85,6 +85,27 @@ export class ChromeOAuthHandler {
    * @returns {Promise<string>}
    */
   async getGoogleAccessToken() {
+    // First try the normal method
+    try {
+      return await this.getGoogleAccessTokenNormal();
+    } catch (error) {
+      console.warn('[ChromeOAuth] Normal getAuthToken failed, trying fallback method:', error.message);
+      
+      // If normal method fails with the "{0}" error, try the fallback
+      if (error.message.includes('bad client id: {0}') || error.message.includes('{0}')) {
+        console.log('[ChromeOAuth] Detected Chrome 136 bug, using launchWebAuthFlow fallback...');
+        return await this.getGoogleAccessTokenFallback();
+      }
+      
+      throw error;
+    }
+  }
+
+  /**
+   * Normal Chrome identity method (currently broken in Chrome 136)
+   * @returns {Promise<string>}
+   */
+  async getGoogleAccessTokenNormal() {
     return new Promise((resolve, reject) => {
       console.log('[ChromeOAuth] Requesting access token using chrome.identity.getAuthToken...');
       
@@ -106,6 +127,57 @@ export class ChromeOAuthHandler {
 
           console.log('[ChromeOAuth] Successfully received access token');
           resolve(token);
+        }
+      );
+    });
+  }
+
+  /**
+   * Fallback method using launchWebAuthFlow (workaround for Chrome 136 bug)
+   * @returns {Promise<string>}
+   */
+  async getGoogleAccessTokenFallback() {
+    return new Promise((resolve, reject) => {
+      console.log('[ChromeOAuth] Using launchWebAuthFlow fallback...');
+      
+      const clientId = '601836506064-lkn03j04c3elgb2lhp1podo1lg67bm4i.apps.googleusercontent.com';
+      const redirectUri = `https://${chrome.runtime.id}.chromiumapp.org/`;
+      const scope = 'openid email profile';
+      
+      const authUrl = `https://accounts.google.com/oauth/authorize?` +
+        `client_id=${encodeURIComponent(clientId)}&` +
+        `response_type=token&` +
+        `redirect_uri=${encodeURIComponent(redirectUri)}&` +
+        `scope=${encodeURIComponent(scope)}`;
+
+      chrome.identity.launchWebAuthFlow(
+        {
+          url: authUrl,
+          interactive: true
+        },
+        (responseUrl) => {
+          if (chrome.runtime.lastError) {
+            console.error('[ChromeOAuth] launchWebAuthFlow error:', chrome.runtime.lastError.message);
+            reject(new Error(chrome.runtime.lastError.message));
+            return;
+          }
+
+          if (!responseUrl) {
+            reject(new Error('No response URL from launchWebAuthFlow'));
+            return;
+          }
+
+          // Extract access token from the response URL
+          const urlParams = new URLSearchParams(responseUrl.split('#')[1]);
+          const accessToken = urlParams.get('access_token');
+
+          if (!accessToken) {
+            reject(new Error('No access token found in response URL'));
+            return;
+          }
+
+          console.log('[ChromeOAuth] Successfully received access token via fallback method');
+          resolve(accessToken);
         }
       );
     });

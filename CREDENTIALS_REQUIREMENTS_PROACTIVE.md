@@ -50,17 +50,17 @@ This document outlines all necessary credentials and environment variables requi
     *   **Source:** N/A for this flow.
     *   **Used In:** N/A for this flow.
 
-### 4. OpenAI API (Backend - for AI Assistant)
-*   **`OPENAI_API_KEY`**
-    *   **Description:** API key for accessing OpenAI services (e.g., GPT-4 Turbo).
-    *   **Source:** OpenAI Platform dashboard.
+### 4. Anthropic Claude API (Backend - for AI Assistant)
+*   **`ANTHROPIC_API_KEY`**
+    *   **Description:** API key for accessing Anthropic Claude services (Claude Sonnet 3.5).
+    *   **Source:** Anthropic Console dashboard.
     *   **Used In:** Backend AI assistant service.
     *   **Security Note:** MUST be kept secret. Store in `.env` on the backend.
-    *   **Responsibility:** Developer (to obtain from OpenAI).
+    *   **Responsibility:** Developer (to obtain from Anthropic).
     *   **Status:** To be obtained when AI assistant is implemented (Phase 7).
 
 ## Management
-*   All backend secrets (e.g., `SUPABASE_SERVICE_ROLE_KEY`, `JWT_SECRET`, `GOOGLE_CLIENT_SECRET`, `OPENAI_API_KEY`) will be stored in a `/backend/.env` file.
+*   All backend secrets (e.g., `SUPABASE_SERVICE_ROLE_KEY`, `JWT_SECRET`, `GOOGLE_CLIENT_SECRET`, `ANTHROPIC_API_KEY`) will be stored in a `/backend/.env` file.
 *   The `/backend/.env` file MUST be added to `.gitignore` to prevent accidental commits.
 *   Frontend-specific keys that are public (like `SUPABASE_ANON_KEY` and `GOOGLE_CLIENT_ID` intended for client-side use) will be managed via build-time environment variable injection (e.g., Webpack DefinePlugin or similar) for production builds to avoid hardcoding them directly in committed source files where possible, or handled as per manifest requirements for extensions.
 

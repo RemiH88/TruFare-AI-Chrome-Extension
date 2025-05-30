@@ -101,7 +101,7 @@ TruFare helps users save money by detecting hidden fees (categorized as Low, Med
         *   **Proactive:** Define and test RLS policies thoroughly. Pre-validate database schema.
     *   `localStorage` for non-critical UI state; Supabase for persistent user data.
 *   **NLP/AI Components:**
-    *   OpenAI GPT-4 Turbo (or alternative if cost/performance dictates, e.g., Claude Sonnet).
+    *   Anthropic Claude Sonnet 3.5 (selected for superior data analysis, financial reasoning, and cost-effectiveness).
     *   **Proactive:** Test backend AI endpoint in isolation before UI integration.
 *   **Notifications:** Native browser Notifications API.
 *   **Authentication:** Google Sign-In (OAuth 2.0) via Supabase.

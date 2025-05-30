@@ -20,7 +20,8 @@ function validateEnv(requiredVars = []) {
         'SUPABASE_URL',
         'SUPABASE_ANON_KEY',
         'SUPABASE_SERVICE_ROLE_KEY',
-        'JWT_SECRET'
+        'JWT_SECRET',
+        'ANTHROPIC_API_KEY'
       ];
   
   for (const varName of varsToCheck) {

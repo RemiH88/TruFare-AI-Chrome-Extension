@@ -45,7 +45,7 @@ Leverage Supabase for its integrated services, focusing on secure and correct co
     *   **Serverless Functions (Supabase Edge Functions):** For backend API endpoints (`/api/events`, `/api/dashboard/summary`, `/api/ai/chat`).
 *   **Environment Configuration:**
     *   `dotenv` for managing environment variables locally for backend development.
-    *   **Proactive Measure:** Implement `dotenv` preloading and validate critical environment variable loading (e.g., `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `JWT_SECRET`, `OPENAI_API_KEY`) at application startup (Phase 1.5 of Proactive Plan).
+    *   **Proactive Measure:** Implement `dotenv` preloading and validate critical environment variable loading (e.g., `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `JWT_SECRET`, `ANTHROPIC_API_KEY`) at application startup (Phase 1.5 of Proactive Plan).
 
 ## Extension-Specific Technologies & APIs
 
@@ -63,8 +63,8 @@ Leverage Supabase for its integrated services, focusing on secure and correct co
 ## Third-Party Services & Integrations
 
 *   **Conversational AI Model:**
-    *   **Primary Candidate for V1:** OpenAI GPT-4 Turbo (or a specified variant like GPT-4o).
-    *   Alternatives (e.g., Anthropic Claude 3 Sonnet, Cohere) for evaluation if cost/performance of primary choice is an issue.
+    *   **Primary Choice for V1:** Anthropic Claude Sonnet 3.5 (selected for superior data analysis, financial reasoning, and cost-effectiveness).
+    *   Alternatives (e.g., OpenAI GPT-4 Turbo, Cohere) for evaluation if primary choice encounters issues.
     *   Interaction via backend API to protect API keys and manage context.
 *   **Google Cloud Platform (for OAuth Setup):**
     *   For creating OAuth 2.0 Client ID and managing consent screen for Google Sign-In.

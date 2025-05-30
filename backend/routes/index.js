@@ -1,5 +1,5 @@
 /**
- * Main API Router
+ * Main API Router (Phase VI State)
  *
  * This file aggregates all route modules and exports them for use by the main app.
  */

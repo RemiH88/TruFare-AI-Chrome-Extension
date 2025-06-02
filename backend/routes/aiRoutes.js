@@ -1,0 +1,275 @@
+const express = require('express');
+const router = express.Router();
+const aiService = require('../services/aiService');
+const verifySupabaseAuth = require('../middleware/verifySupabaseAuth');
+const { getSupabaseClientWithJWT } = require('../config/supabase');
+
+// POST /api/ai/interpret - Basic AI interpretation for current event
+router.post('/interpret', verifySupabaseAuth, async (req, res) => {
+  try {
+    const { eventData, requestType = 'basic' } = req.body;
+    const userJWT = req.headers.authorization?.replace('Bearer ', '');
+    
+    if (!eventData) {
+      return res.status(400).json({
+        success: false,
+        error: 'Event data is required'
+      });
+    }
+
+    // Get user's historical data for comparison
+    const userSupabase = getSupabaseClientWithJWT(userJWT);
+    const { data: userEvents, error: eventsError } = await userSupabase
+      .from('events')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .limit(50); // Last 50 events for analysis
+
+    if (eventsError) {
+      console.error('Error fetching user events:', eventsError);
+      return res.status(500).json({
+        success: false,
+        error: 'Failed to fetch user event history'
+      });
+    }
+
+    // Prepare current event data with fee percentage calculation
+    const currentEvent = {
+      ...eventData,
+      fee_percentage: eventData.base_price && eventData.total_price 
+        ? ((eventData.total_price - eventData.base_price) / eventData.base_price) * 100
+        : 0
+    };
+
+    // Prepare user context
+    const userContext = {
+      previousEvents: userEvents || [],
+      averageFeePercentage: userEvents?.length > 0 
+        ? userEvents
+            .filter(event => event.base_price && event.total_price)
+            .reduce((sum, event) => {
+              const feePercentage = ((event.total_price - event.base_price) / event.base_price) * 100;
+              return sum + feePercentage;
+            }, 0) / userEvents.filter(event => event.base_price && event.total_price).length
+        : null,
+      preferredPlatforms: [...new Set(userEvents?.map(event => event.source_platform).filter(Boolean))] || []
+    };
+
+    let result;
+
+    // Choose analysis type based on request
+    switch (requestType) {
+      case 'enhanced':
+        result = await aiService.enhancedInterpretation(currentEvent, userContext);
+        break;
+      case 'comparison':
+        result = await aiService.basicFeeComparison(userEvents || [], currentEvent);
+        break;
+      case 'assessment':
+        result = await aiService.simpleValueAssessment(currentEvent, userContext);
+        break;
+      case 'recommendations':
+        result = await aiService.basicRecommendations(currentEvent);
+        break;
+      default:
+        // Basic interpretation combines multiple analyses
+        const [comparison, assessment, recommendations] = await Promise.all([
+          aiService.basicFeeComparison(userEvents || [], currentEvent),
+          aiService.simpleValueAssessment(currentEvent, userContext),
+          aiService.basicRecommendations(currentEvent)
+        ]);
+        
+        result = {
+          comparison,
+          assessment,
+          recommendations,
+          summary: {
+            category: assessment.feeCategory,
+            insight: comparison.insight,
+            recommendation: assessment.recommendation
+          }
+        };
+    }
+
+    res.json({
+      success: true,
+      data: {
+        interpretation: result,
+        eventContext: {
+          platform: currentEvent.source_platform,
+          feePercentage: currentEvent.fee_percentage?.toFixed(1),
+          feeAmount: currentEvent.total_price && currentEvent.base_price 
+            ? ((currentEvent.total_price - currentEvent.base_price) / 100).toFixed(2)
+            : '0.00'
+        },
+        userContext: {
+          totalEvents: userEvents?.length || 0,
+          averageFeePercentage: userContext.averageFeePercentage?.toFixed(1) || 'N/A'
+        }
+      }
+    });
+
+  } catch (error) {
+    console.error('Error in AI interpretation:', error);
+    res.status(500).json({
+      success: false,
+      error: 'Internal server error during AI analysis',
+      details: process.env.NODE_ENV === 'development' ? error.message : undefined
+    });
+  }
+});
+
+// POST /api/ai/quick-insight - Quick insight for floating button badge
+router.post('/quick-insight', verifySupabaseAuth, async (req, res) => {
+  try {
+    const { eventData } = req.body;
+    
+    if (!eventData || !eventData.base_price || !eventData.total_price) {
+      return res.status(400).json({
+        success: false,
+        error: 'Valid event data with pricing is required'
+      });
+    }
+
+    // Calculate fee percentage
+    const feePercentage = ((eventData.total_price - eventData.base_price) / eventData.base_price) * 100;
+    
+    // Generate quick insight
+    let badge = "Medium";
+    let message = "Fair fees";
+    
+    if (feePercentage < 15) {
+      badge = "Good deal";
+      message = "Low fees detected";
+    } else if (feePercentage > 25) {
+      badge = "High fees";
+      message = "Consider alternatives";
+    }
+
+    res.json({
+      success: true,
+      data: {
+        badge,
+        message,
+        feePercentage: feePercentage.toFixed(1),
+        category: feePercentage < 15 ? "Low" : feePercentage < 25 ? "Medium" : "High"
+      }
+    });
+
+  } catch (error) {
+    console.error('Error generating quick insight:', error);
+    res.status(500).json({
+      success: false,
+      error: 'Failed to generate quick insight'
+    });
+  }
+});
+
+// GET /api/ai/user-insights - Get historical insights for dashboard
+router.get('/user-insights', verifySupabaseAuth, async (req, res) => {
+  try {
+    const userJWT = req.headers.authorization?.replace('Bearer ', '');
+    const userSupabase = getSupabaseClientWithJWT(userJWT);
+    
+    // Get user's event history
+    const { data: userEvents, error: eventsError } = await userSupabase
+      .from('events')
+      .select('*')
+      .order('created_at', { ascending: false });
+
+    if (eventsError) {
+      console.error('Error fetching user events:', eventsError);
+      return res.status(500).json({
+        success: false,
+        error: 'Failed to fetch user events'
+      });
+    }
+
+    if (!userEvents || userEvents.length === 0) {
+      return res.json({
+        success: true,
+        data: {
+          insights: [],
+          summary: "No events tracked yet"
+        }
+      });
+    }
+
+    // Generate insights for user's event history
+    const insights = [];
+    
+    // Platform performance analysis
+    const platformStats = {};
+    userEvents.forEach(event => {
+      if (!event.base_price || !event.total_price) return;
+      
+      const platform = event.source_platform;
+      const feePercentage = ((event.total_price - event.base_price) / event.base_price) * 100;
+      
+      if (!platformStats[platform]) {
+        platformStats[platform] = { fees: [], count: 0 };
+      }
+      platformStats[platform].fees.push(feePercentage);
+      platformStats[platform].count++;
+    });
+
+    // Generate platform insights
+    Object.entries(platformStats).forEach(([platform, stats]) => {
+      if (stats.count > 0) {
+        const avgFee = stats.fees.reduce((sum, fee) => sum + fee, 0) / stats.fees.length;
+        insights.push({
+          type: 'platform_performance',
+          platform,
+          averageFee: avgFee.toFixed(1),
+          eventCount: stats.count,
+          message: `${platform}: Average ${avgFee.toFixed(1)}% fees across ${stats.count} events`
+        });
+      }
+    });
+
+    // Overall user insights
+    const allFees = userEvents
+      .filter(event => event.base_price && event.total_price)
+      .map(event => ((event.total_price - event.base_price) / event.base_price) * 100);
+    
+    if (allFees.length > 0) {
+      const averageFee = allFees.reduce((sum, fee) => sum + fee, 0) / allFees.length;
+      const totalSavingsOpportunity = userEvents
+        .filter(event => event.base_price && event.total_price)
+        .reduce((sum, event) => {
+          const feePercentage = ((event.total_price - event.base_price) / event.base_price) * 100;
+          if (feePercentage > 20) {
+            return sum + (event.total_price - event.base_price) * 0.1; // Estimate 10% potential savings
+          }
+          return sum;
+        }, 0);
+
+      insights.push({
+        type: 'user_summary',
+        averageFeePercentage: averageFee.toFixed(1),
+        totalEvents: userEvents.length,
+        potentialSavings: (totalSavingsOpportunity / 100).toFixed(2),
+        message: `Your average fee: ${averageFee.toFixed(1)}% across ${userEvents.length} events`
+      });
+    }
+
+    res.json({
+      success: true,
+      data: {
+        insights,
+        summary: insights.length > 0 
+          ? `Generated ${insights.length} insights from your ${userEvents.length} tracked events`
+          : "No insights available yet"
+      }
+    });
+
+  } catch (error) {
+    console.error('Error generating user insights:', error);
+    res.status(500).json({
+      success: false,
+      error: 'Failed to generate user insights'
+    });
+  }
+});
+
+module.exports = router; 

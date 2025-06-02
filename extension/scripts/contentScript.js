@@ -106,9 +106,45 @@ function sendExtractionResult(extractedData) {
   console.log('[ContentScript] Sending extraction result to background...');
   
   try {
+    // Convert EventModel to backend format before sending (preserves methods through messaging)
+    let backendData;
+    
+    // Check if toBackendFormat method exists (EventModel instance)
+    if (extractedData && typeof extractedData.toBackendFormat === 'function') {
+      backendData = extractedData.toBackendFormat();
+    } else {
+      // Fallback: manually create backend format if methods are lost
+      console.log('[ContentScript] Methods lost through messaging, creating backend format manually');
+      backendData = {
+        event_title: extractedData.eventTitle || '',
+        venue: extractedData.venue || '',
+        event_date: extractedData.eventDate || '',
+        event_url: extractedData.eventUrl || window.location.href,
+        source_platform: extractedData.sourcePlatform || '',
+        original_price: extractedData.basePrice || 0,
+        total_price: extractedData.totalPrice || 0,
+        fee_amount: (extractedData.totalPrice || 0) - (extractedData.basePrice || 0),
+        fee_percentage: extractedData.basePrice > 0 ? Math.round(((extractedData.totalPrice - extractedData.basePrice) / extractedData.basePrice) * 10000) / 100 : 0,
+        fee_category: (() => {
+          const feePercentage = extractedData.basePrice > 0 ? ((extractedData.totalPrice - extractedData.basePrice) / extractedData.basePrice) * 100 : 0;
+          if (feePercentage < 15) return 'Low';
+          if (feePercentage <= 25) return 'Medium';
+          return 'High';
+        })(),
+        section_name: extractedData.sectionName || '',
+        row_number: extractedData.rowNumber || '',
+        seat_numbers: extractedData.seatNumbers || '',
+        ticket_quantity: extractedData.ticketQuantity || 1,
+        extracted_at: extractedData.extractedAt || new Date().toISOString()
+      };
+    }
+    
+    console.log('[ContentScript] Converted to backend format:', backendData);
+    
     chrome.runtime.sendMessage({
       type: 'EXTRACTION_RESULT',
-      data: extractedData
+      data: backendData,
+      eventModel: extractedData // Keep original for UI feedback
     }, (response) => {
       if (chrome.runtime.lastError) {
         // Handle extension context invalidated error gracefully
@@ -127,6 +163,9 @@ function sendExtractionResult(extractedData) {
         if (response.eventSummary) {
           showExtractionFeedback(response.eventSummary);
           setButtonState('success'); // Update button to success state
+          
+          // Show AI insights badge if available
+          updateAIBadgeFromResponse(response);
         }
       } else {
         console.error('[ContentScript] Background script error:', response?.error);
@@ -279,13 +318,14 @@ function createFloatingButton() {
   const button = document.createElement('div');
   button.id = 'trufare-floating-button';
   
-  // Create button content with icon and subtle pulse
+  // Create button content with icon, pulse, and AI insights badge
   button.innerHTML = `
     <div class="trufare-button-content">
       <img src="${chrome.runtime.getURL('logos/icon48.png')}" 
            alt="TruFare" 
            style="width: 28px; height: 28px; transition: all 0.3s ease;" />
       <div class="trufare-pulse-ring"></div>
+      <div class="trufare-ai-badge" id="trufare-ai-badge" style="display: none;"></div>
     </div>
   `;
   
@@ -354,6 +394,33 @@ function createFloatingButton() {
         justify-content: center;
         width: 100%;
         height: 100%;
+      }
+      
+      /* AI Badge */
+      .trufare-ai-badge {
+        position: absolute;
+        top: -8px;
+        right: -8px;
+        background: linear-gradient(135deg, #9C39FF 0%, #8A2EE6 100%);
+        color: white;
+        border-radius: 12px;
+        padding: 2px 6px;
+        font-size: 10px;
+        font-weight: bold;
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        box-shadow: 0 2px 8px rgba(156, 57, 255, 0.4);
+        border: 2px solid white;
+        white-space: nowrap;
+        max-width: 80px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        z-index: 10002;
+        animation: trufareAIBadgePulse 2s ease-in-out infinite;
+      }
+      
+      @keyframes trufareAIBadgePulse {
+        0%, 100% { transform: scale(1); }
+        50% { transform: scale(1.1); }
       }
     `;
     document.head.appendChild(styleSheet);
@@ -555,6 +622,16 @@ function setButtonState(state) {
       setTimeout(() => updateButtonAvailability(), 3000);
       break;
       
+    case 'ai-insight':
+      button.style.background = 'linear-gradient(135deg, #9C39FF 0%, #8A2EE6 100%)';
+      button.style.animation = 'trufareBreathe 3s ease-in-out infinite';
+      button.style.cursor = 'pointer';
+      button.style.opacity = '1';
+      button.style.pointerEvents = 'auto';
+      if (img) img.style.animation = 'none';
+      // Badge and tooltip will be set separately
+      break;
+      
     case 'error':
       button.style.background = 'linear-gradient(135deg, #FF6F66 0%, #E55A50 100%)';
       button.style.animation = 'trufareBreathe 3s ease-in-out infinite';
@@ -626,6 +703,69 @@ function hideButtonTooltip() {
     tooltip.style.opacity = '0';
     tooltip.style.transform = 'translateY(10px)';
     setTimeout(() => tooltip.remove(), 300);
+  }
+}
+
+// AI Badge Management Functions
+function showAIBadge(insight) {
+  const badge = document.getElementById('trufare-ai-badge');
+  if (!badge) return;
+  
+  // Set badge text based on insight type
+  let badgeText = '';
+  let badgeColor = 'linear-gradient(135deg, #9C39FF 0%, #8A2EE6 100%)';
+  
+  if (insight && insight.badge) {
+    badgeText = insight.badge;
+    
+    // Color-code based on insight type
+    if (insight.badge.includes('Good') || insight.badge.includes('Low')) {
+      badgeColor = 'linear-gradient(135deg, #00A699 0%, #059669 100%)'; // Green
+    } else if (insight.badge.includes('High') || insight.badge.includes('Avoid')) {
+      badgeColor = 'linear-gradient(135deg, #FF6F66 0%, #E55A50 100%)'; // Red
+    } else if (insight.badge.includes('Medium') || insight.badge.includes('Average')) {
+      badgeColor = 'linear-gradient(135deg, #FF8A00 0%, #E67300 100%)'; // Orange
+    }
+  } else {
+    badgeText = 'AI';
+  }
+  
+  badge.textContent = badgeText;
+  badge.style.background = badgeColor;
+  badge.style.display = 'block';
+  
+  // Set button to AI insight state
+  setButtonState('ai-insight');
+  
+  // Update tooltip with AI insight message
+  if (insight && insight.message) {
+    showButtonTooltip(`AI: ${insight.message}`);
+  }
+  
+  console.log('[ContentScript] AI badge displayed:', badgeText);
+}
+
+function hideAIBadge() {
+  const badge = document.getElementById('trufare-ai-badge');
+  if (badge) {
+    badge.style.display = 'none';
+    badge.textContent = '';
+  }
+  
+  // Reset button state
+  updateButtonAvailability();
+  
+  console.log('[ContentScript] AI badge hidden');
+}
+
+function updateAIBadgeFromResponse(response) {
+  if (response && response.aiInsights) {
+    showAIBadge(response.aiInsights);
+    
+    // Keep badge visible for 10 seconds, then fade to available state
+    setTimeout(() => {
+      hideAIBadge();
+    }, 10000);
   }
 }
 

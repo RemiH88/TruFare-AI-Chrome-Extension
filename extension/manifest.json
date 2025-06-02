@@ -8,7 +8,9 @@
     "scripting",
     "activeTab",
     "storage",
-    "identity"
+    "identity",
+    "notifications",
+    "alarms"
   ],
   "host_permissions": [
     "https://seatgeek.com/*",

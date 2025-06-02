@@ -480,21 +480,103 @@ export class BasicTicketStrategy extends ExtractionStrategy {
     // Look for the specific pattern: "Tickets", "Fees", "Total"
     const bodyText = document.body.textContent || '';
     
-    // Try to find ticket price line (e.g., "Tickets $344.00 x 1")
+    // Try to find quantity first (e.g., "x 2" or "2 tickets")
+    let quantity = 1;
+    
+    // Enhanced quantity patterns with more variations
+    const quantityPatterns = [
+      /×\s*(\d+)/i,                              // "× 2" (multiplication symbol)
+      /x\s*(\d+)/i,                              // "x 2"
+      /(\d+)\s*×/i,                              // "2 ×"
+      /(\d+)\s*x/i,                              // "2 x"
+      /(\d+)\s*tickets?/i,                       // "2 tickets"
+      /quantity[^\d]*(\d+)/i,                    // "quantity: 2"
+      /\$\d+\.?\d*\s*x\s*(\d+)/i,               // "$270.00 x 2"
+      /\$\d+\.?\d*\s*×\s*(\d+)/i                // "$270.00 × 2"
+    ];
+    
+    // Also look in URL parameters (SeatGeek often has quantity in URL)
+    const urlParams = new URLSearchParams(window.location.search);
+    const urlQuantity = urlParams.get('quantity');
+    if (urlQuantity && parseInt(urlQuantity) > 0) {
+      quantity = parseInt(urlQuantity);
+      this.log('Found quantity in URL parameters', { quantity, urlParams: Object.fromEntries(urlParams) });
+    } else {
+      // Search through text patterns
+      for (const pattern of quantityPatterns) {
+        const match = bodyText.match(pattern);
+        if (match && parseInt(match[1]) > 0) {
+          quantity = parseInt(match[1]);
+          this.log('Found quantity in text with pattern', { 
+            quantity, 
+            pattern: pattern.toString(), 
+            matchedText: match[0] 
+          });
+          break;
+        }
+      }
+    }
+    
+    this.log('Final quantity determined', { quantity });
+    
+    // Try to find ticket price line (e.g., "Tickets $270.00 x 2" or just "$270.00")
     const ticketMatch = bodyText.match(/Tickets[^\d]*\$(\d+\.?\d*)/i);
     if (ticketMatch) {
-      data.basePrice = parseFloat(ticketMatch[1]);
-      this.log('Found ticket price from text pattern', { basePrice: data.basePrice });
+      const ticketPrice = parseFloat(ticketMatch[1]);
+      
+      // Check if this appears to be per-ticket or total for all tickets
+      // Look for quantity indicators near the price
+      const ticketLineMatch = bodyText.match(/Tickets[^$]*\$(\d+\.?\d*)([^$]*x\s*(\d+))?/i);
+      
+      if (ticketLineMatch && ticketLineMatch[3]) {
+        // Found explicit quantity with the ticket price (e.g., "$270.00 x 2")
+        const lineQuantity = parseInt(ticketLineMatch[3]);
+        data.basePrice = ticketPrice * lineQuantity;
+        this.log('Found ticket price with explicit quantity', { 
+          pricePerTicket: ticketPrice, 
+          quantity: lineQuantity, 
+          totalBasePrice: data.basePrice 
+        });
+      } else {
+        // No explicit quantity with ticket price, assume it's per ticket and multiply by detected quantity
+        data.basePrice = ticketPrice * quantity;
+        this.log('Found ticket price per ticket, multiplying by quantity', { 
+          pricePerTicket: ticketPrice, 
+          quantity: quantity, 
+          totalBasePrice: data.basePrice 
+        });
+      }
     }
     
-    // Try to find fees line (e.g., "Fees $56.24 x 1")
+    // Try to find fees line (e.g., "Fees $46.67 x 2")
     const feesMatch = bodyText.match(/Fees[^\d]*\$(\d+\.?\d*)/i);
     if (feesMatch) {
-      data.fees = parseFloat(feesMatch[1]);
-      this.log('Found fees from text pattern', { fees: data.fees });
+      const feesAmount = parseFloat(feesMatch[1]);
+      
+      // Similar logic for fees - check if per ticket or total
+      const feesLineMatch = bodyText.match(/Fees[^$]*\$(\d+\.?\d*)([^$]*x\s*(\d+))?/i);
+      
+      if (feesLineMatch && feesLineMatch[3]) {
+        // Found explicit quantity with fees
+        const lineQuantity = parseInt(feesLineMatch[3]);
+        data.fees = feesAmount * lineQuantity;
+        this.log('Found fees with explicit quantity', { 
+          feesPerTicket: feesAmount, 
+          quantity: lineQuantity, 
+          totalFees: data.fees 
+        });
+      } else {
+        // Assume fees are per ticket and multiply by quantity
+        data.fees = feesAmount * quantity;
+        this.log('Found fees per ticket, multiplying by quantity', { 
+          feesPerTicket: feesAmount, 
+          quantity: quantity, 
+          totalFees: data.fees 
+        });
+      }
     }
     
-    // Try to find total line (e.g., "Total $400.24")
+    // Try to find total line (e.g., "Total $633.34") - this should already be the final total
     const totalMatch = bodyText.match(/Total[^\d]*\$(\d+\.?\d*)/i);
     if (totalMatch) {
       data.totalPrice = parseFloat(totalMatch[1]);

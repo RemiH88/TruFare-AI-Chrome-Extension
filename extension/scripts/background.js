@@ -10,29 +10,25 @@
 import { getSharedMessage, sharedData } from './shared/sharedModule.js';
 import { supabase } from './shared/supabaseClient.js';
 
+// Import notification service
+import NotificationService from './services/notificationService.js';
+
+// Initialize notification service
+let notificationService;
+try {
+  notificationService = new NotificationService();
+  console.log('🔔 Notification service initialized');
+} catch (error) {
+  console.warn('⚠️ Could not initialize notification service:', error);
+}
+
 // Constants
 const TRUFARE_AUTH_STATUS_KEY = 'trufareAuthStatus';
 
 console.log('🚀 TruFare Background Script loaded');
 console.log('📦 Shared module test:', getSharedMessage());
 
-/**
- * Extension Installation/Update Handler
- */
-chrome.runtime.onInstalled.addListener(async (details) => {
-  console.log('🔧 Extension installed/updated:', details.reason);
-  
-  // Initialize auth status on install
-  await initializeAuthStatus();
-});
-
-/**
- * Extension Startup Handler
- */
-chrome.runtime.onStartup.addListener(async () => {
-  console.log('🔄 Extension startup');
-  await initializeAuthStatus();
-});
+// Extension startup handlers are defined at the bottom with price monitoring
 
 /**
  * Initialize authentication status
@@ -133,12 +129,12 @@ async function handleExtractionResult(message, sender, sendResponse) {
   try {
     console.log('📊 Processing extraction result for:', message.data.eventTitle);
 
-    // Step 1: Validate EventModel data
-    if (!message.data || !message.data.isValid) {
-      throw new Error('Invalid EventModel data received');
+    // Step 1: Validate backend format data
+    if (!message.data) {
+      throw new Error('No extraction data received');
     }
 
-    // Step 2: Get user authentication status
+    // Step 2: Get user authentication status and access token
     const result = await chrome.storage.local.get([TRUFARE_AUTH_STATUS_KEY]);
     const authStatus = result[TRUFARE_AUTH_STATUS_KEY];
 
@@ -146,14 +142,15 @@ async function handleExtractionResult(message, sender, sendResponse) {
       throw new Error('User not authenticated');
     }
 
-    // Step 3: Get Supabase session for API call
-    const { data: { session } } = await supabase.auth.getSession();
-    if (!session) {
-      throw new Error('No active Supabase session');
+    // Step 3: Get access token from auth status (set by dashboard)
+    const accessToken = authStatus.accessToken;
+    
+    if (!accessToken) {
+      throw new Error('No access token available - please refresh dashboard');
     }
 
-    // Step 4: Convert EventModel to backend format
-    const backendData = message.data.toBackendFormat();
+    // Step 4: Use already converted backend format data
+    const backendData = message.data;
     console.log('📤 Sending event data to backend:', backendData);
 
     // Step 5: Send to backend API
@@ -161,7 +158,7 @@ async function handleExtractionResult(message, sender, sendResponse) {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'Authorization': `Bearer ${session.access_token}`
+        'Authorization': `Bearer ${accessToken}`
       },
       body: JSON.stringify(backendData)
     });
@@ -174,10 +171,50 @@ async function handleExtractionResult(message, sender, sendResponse) {
     const responseData = await response.json();
     console.log('✅ Event saved successfully:', responseData);
 
-    // Step 6: Send success response
+    // Step 6: Get AI insights for the event
+    let aiInsights = null;
+    try {
+      const aiResponse = await fetch('http://localhost:3000/api/ai/quick-insight', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${accessToken}`
+        },
+        body: JSON.stringify({ eventData: backendData })
+      });
+
+      if (aiResponse.ok) {
+        const aiData = await aiResponse.json();
+        aiInsights = aiData.data;
+        console.log('🧠 AI insights generated:', aiInsights);
+
+        // Send insight notification if available
+        if (notificationService && aiInsights) {
+          await notificationService.notifyInsight(
+            `${aiInsights.badge}: ${aiInsights.message}`,
+            message.eventModel || message.data
+          );
+        }
+      }
+    } catch (aiError) {
+      console.warn('⚠️ AI insights failed (non-critical):', aiError.message);
+    }
+
+    // Step 7: Create event summary for UI feedback
+    const eventSummary = {
+      title: backendData.event_title || 'Event',
+      feeCategory: backendData.fee_category || 'Unknown',
+      savings: (backendData.fee_amount || 0) / 100, // Convert from cents to dollars
+      totalPrice: (backendData.total_price || 0) / 100,
+      basePrice: (backendData.original_price || 0) / 100
+    };
+
+    // Step 8: Send success response with event summary and AI insights
     sendResponse({
       success: true,
       data: responseData,
+      eventSummary: eventSummary,
+      aiInsights: aiInsights,
       message: 'Event tracked successfully'
     });
 
@@ -191,4 +228,118 @@ async function handleExtractionResult(message, sender, sendResponse) {
   }
 }
 
-console.log('✅ TruFare Background Script initialized (Phase VI State)'); 
+// ===== PHASE VII: PROACTIVE PRICE MONITORING =====
+
+/**
+ * Set up background price monitoring
+ */
+async function initializePriceMonitoring() {
+  try {
+    console.log('🔄 Initializing price monitoring...');
+    
+    // Clear any existing alarms
+    await chrome.alarms.clearAll();
+    
+    // Create price monitoring alarm (every 12 hours)
+    await chrome.alarms.create('priceMonitoring', {
+      delayInMinutes: 1, // Start after 1 minute for testing
+      periodInMinutes: 12 * 60 // 12 hours
+    });
+    
+    console.log('✅ Price monitoring alarm created');
+  } catch (error) {
+    console.error('❌ Error setting up price monitoring:', error);
+  }
+}
+
+/**
+ * Handle alarm events for price monitoring
+ */
+chrome.alarms.onAlarm.addListener(async (alarm) => {
+  if (alarm.name === 'priceMonitoring') {
+    console.log('⏰ Price monitoring alarm triggered');
+    await performPriceCheck();
+  }
+});
+
+/**
+ * Perform price check for user's tracked events
+ */
+async function performPriceCheck() {
+  try {
+    console.log('🔍 Starting price check...');
+    
+    // Get user authentication status
+    const result = await chrome.storage.local.get([TRUFARE_AUTH_STATUS_KEY]);
+    const authStatus = result[TRUFARE_AUTH_STATUS_KEY];
+    
+    if (!authStatus?.isAuthenticated || !authStatus?.accessToken) {
+      console.log('⚠️ User not authenticated, skipping price check');
+      return;
+    }
+    
+    // Call backend price monitoring endpoint
+    const response = await fetch('http://localhost:3000/api/monitoring/check-prices', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${authStatus.accessToken}`
+      }
+    });
+    
+    if (response.ok) {
+      const data = await response.json();
+      console.log('✅ Price check completed:', data);
+      
+      // Process any price changes and send notifications
+      if (data.priceChanges && data.priceChanges.length > 0) {
+        for (const change of data.priceChanges) {
+          await sendPriceChangeNotification(change);
+        }
+      }
+    } else {
+      console.warn('⚠️ Price check failed:', response.statusText);
+    }
+    
+  } catch (error) {
+    console.error('❌ Error during price check:', error);
+  }
+}
+
+/**
+ * Send price change notification
+ */
+async function sendPriceChangeNotification(priceChange) {
+  if (!notificationService) return;
+  
+  try {
+    if (priceChange.type === 'decrease') {
+      await notificationService.notifyPriceDrop(
+        `Price Drop: ${priceChange.eventName}`,
+        priceChange
+      );
+    } else if (priceChange.type === 'increase') {
+      await notificationService.notifyPriceIncrease(
+        `Price Increase: ${priceChange.eventName}`,
+        priceChange
+      );
+    }
+  } catch (error) {
+    console.error('❌ Error sending price change notification:', error);
+  }
+}
+
+// Initialize price monitoring on startup
+chrome.runtime.onStartup.addListener(async () => {
+  console.log('🔄 Extension startup');
+  await initializeAuthStatus();
+  await initializePriceMonitoring();
+});
+
+chrome.runtime.onInstalled.addListener(async (details) => {
+  console.log('🔧 Extension installed/updated:', details.reason);
+  await initializeAuthStatus();
+  await initializePriceMonitoring();
+});
+
+console.log('✅ TruFare Background Script initialized (Phase VII State)'); 

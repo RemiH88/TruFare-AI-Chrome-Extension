@@ -11,12 +11,16 @@ const eventRoutes = require('./eventRoutes');
 const dashboardRoutes = require('./dashboardRoutes');
 const authRoutes = require('./authRoutes');
 const extractionRoutes = require('./extractionRoutes');
+const aiRoutes = require('./aiRoutes');
+const monitoringRoutes = require('./monitoringRoutes');
 
 // Mount route modules
 router.use('/events', eventRoutes);
 router.use('/dashboard', dashboardRoutes);
 router.use('/auth', authRoutes);
 router.use('/extraction', extractionRoutes);
+router.use('/ai', aiRoutes);
+router.use('/monitoring', monitoringRoutes);
 
 // Example: Basic API endpoint to confirm routes are working (can be removed if not needed alongside specific routes)
 // router.get('/', (req, res) => {

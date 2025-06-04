@@ -37,4 +37,4 @@ yarn-error.log*
 # Temporary directories and build artifacts
 temp_crx_extract/
 extension.crx
-*.crx 
+*.crx *.crx

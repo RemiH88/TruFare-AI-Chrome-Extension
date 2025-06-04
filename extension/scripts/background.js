@@ -103,6 +103,14 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       handleExtractionResult(message, sender, sendResponse);
       break;
       
+    case 'TRIGGER_PRICE_CHECK':
+      handleTriggerPriceCheck(message, sender, sendResponse);
+      break;
+      
+    case 'GET_NOTIFICATIONS':
+      handleGetNotifications(message, sender, sendResponse);
+      break;
+      
     default:
       console.log('⚠️ Unknown message type:', message.type);
   }
@@ -174,6 +182,10 @@ async function handleExtractionResult(message, sender, sendResponse) {
     // Step 6: Get AI insights for the event
     let aiInsights = null;
     try {
+      console.log('🧠 Attempting to get AI insights...');
+      console.log('🔑 Using access token:', accessToken ? `${accessToken.substring(0, 20)}...` : 'null');
+      console.log('📦 Event data for AI:', backendData);
+      
       const aiResponse = await fetch('http://localhost:3000/api/ai/quick-insight', {
         method: 'POST',
         headers: {
@@ -183,10 +195,13 @@ async function handleExtractionResult(message, sender, sendResponse) {
         body: JSON.stringify({ eventData: backendData })
       });
 
+      console.log('📊 AI API response status:', aiResponse.status);
+      console.log('📋 AI API response headers:', Object.fromEntries(aiResponse.headers.entries()));
+
       if (aiResponse.ok) {
         const aiData = await aiResponse.json();
         aiInsights = aiData.data;
-        console.log('🧠 AI insights generated:', aiInsights);
+        console.log('✅ AI insights generated successfully:', aiInsights);
 
         // Send insight notification if available
         if (notificationService && aiInsights) {
@@ -195,9 +210,41 @@ async function handleExtractionResult(message, sender, sendResponse) {
             message.eventModel || message.data
           );
         }
+      } else {
+        const errorData = await aiResponse.json();
+        console.warn('⚠️ AI API returned error:', aiResponse.status, errorData);
+        
+        // Generate fallback insights based on fee percentage
+        const feePercentage = backendData.fee_percentage || 0;
+        aiInsights = {
+          badge: feePercentage > 25 ? 'High' : feePercentage > 15 ? 'Medium' : 'Low',
+          message: `${feePercentage.toFixed(1)}% fees - ${
+            feePercentage > 25 ? 'Consider other options' :
+            feePercentage > 15 ? 'Average for this platform' : 'Good deal!'
+          }`,
+          category: feePercentage > 25 ? 'high' : feePercentage > 15 ? 'medium' : 'low',
+          confidence: 0.7,
+          fallback: true
+        };
+        console.log('🔄 Generated fallback AI insights:', aiInsights);
       }
     } catch (aiError) {
-      console.warn('⚠️ AI insights failed (non-critical):', aiError.message);
+      console.error('❌ AI insights network error:', aiError);
+      
+      // Generate fallback insights on network error
+      const feePercentage = backendData.fee_percentage || 0;
+      aiInsights = {
+        badge: feePercentage > 25 ? 'High' : feePercentage > 15 ? 'Medium' : 'Low',
+        message: `${feePercentage.toFixed(1)}% fees - ${
+          feePercentage > 25 ? 'Consider other options' :
+          feePercentage > 15 ? 'Average for this platform' : 'Good deal!'
+        }`,
+        category: feePercentage > 25 ? 'high' : feePercentage > 15 ? 'medium' : 'low',
+        confidence: 0.5,
+        fallback: true,
+        error: aiError.message
+      };
+      console.log('🔄 Generated fallback AI insights due to error:', aiInsights);
     }
 
     // Step 7: Create event summary for UI feedback
@@ -224,6 +271,111 @@ async function handleExtractionResult(message, sender, sendResponse) {
       success: false,
       error: error.message,
       message: 'Failed to save event data'
+    });
+  }
+}
+
+/**
+ * Handle manual price check trigger from dashboard
+ */
+async function handleTriggerPriceCheck(message, sender, sendResponse) {
+  try {
+    console.log('🔍 Manual price check triggered from dashboard');
+    
+    // Perform the same price check as the automatic monitoring
+    await performPriceCheck();
+    
+    sendResponse({
+      success: true,
+      message: 'Price check completed successfully'
+    });
+    
+  } catch (error) {
+    console.error('❌ Error in manual price check:', error);
+    sendResponse({
+      success: false,
+      error: error.message,
+      message: 'Price check failed'
+    });
+  }
+}
+
+/**
+ * Handle notification test request from dashboard
+ */
+async function handleGetNotifications(message, sender, sendResponse) {
+  try {
+    console.log('🔔 Notification test triggered from dashboard');
+    
+    if (!notificationService) {
+      throw new Error('Notification service not initialized');
+    }
+    
+    // Save original preferences for debugging
+    const originalPrefs = { ...notificationService.userPreferences };
+    console.log('📋 Current notification preferences:', originalPrefs);
+    
+    // Check what's blocking notifications
+    const currentHour = new Date().getHours();
+    const isQuietTime = notificationService.isQuietHours();
+    const dailyCount = notificationService.dailyNotificationCount;
+    const maxDaily = notificationService.userPreferences.maxDailyNotifications;
+    
+    console.log('🕐 Current hour:', currentHour);
+    console.log('🤫 Is quiet hours?', isQuietTime);
+    console.log('📊 Daily notifications:', dailyCount, '/', maxDaily);
+    console.log('✅ Notifications enabled?', notificationService.userPreferences.enableNotifications);
+    console.log('📝 Insights notifications enabled?', notificationService.userPreferences.notificationTypes.insights);
+    
+    // Temporarily override settings for testing
+    const originalSettings = {
+      enableNotifications: notificationService.userPreferences.enableNotifications,
+      quietHours: notificationService.userPreferences.quietHours,
+      dailyCount: notificationService.dailyNotificationCount,
+      maxDaily: notificationService.userPreferences.maxDailyNotifications,
+      insightsEnabled: notificationService.userPreferences.notificationTypes.insights
+    };
+    
+    // Force enable all settings for test
+    notificationService.userPreferences.enableNotifications = true;
+    notificationService.userPreferences.quietHours = { start: 25, end: 26 }; // Disabled
+    notificationService.userPreferences.maxDailyNotifications = 99;
+    notificationService.userPreferences.notificationTypes.insights = true;
+    notificationService.dailyNotificationCount = 0;
+    
+    console.log('🔧 Testing with forced settings...');
+    
+    const testSuccess = await notificationService.sendNotification({
+      type: 'insights',
+      title: 'TruFare Test Notification',
+      message: 'Notification system is working correctly! 🎉',
+      priority: 'normal'
+    });
+    
+    // Restore original settings
+    notificationService.userPreferences.enableNotifications = originalSettings.enableNotifications;
+    notificationService.userPreferences.quietHours = originalSettings.quietHours;
+    notificationService.userPreferences.maxDailyNotifications = originalSettings.maxDaily;
+    notificationService.userPreferences.notificationTypes.insights = originalSettings.insightsEnabled;
+    notificationService.dailyNotificationCount = originalSettings.dailyCount;
+    
+    if (testSuccess) {
+      console.log('✅ Test notification sent successfully');
+      sendResponse({
+        success: true,
+        message: 'Test notification sent successfully'
+      });
+    } else {
+      console.log('❌ Test notification blocked even with forced settings');
+      throw new Error('Failed to send test notification - Chrome notifications may be disabled');
+    }
+    
+  } catch (error) {
+    console.error('❌ Error in notification test:', error);
+    sendResponse({
+      success: false,
+      error: error.message,
+      message: 'Notification test failed'
     });
   }
 }

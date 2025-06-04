@@ -4,7 +4,7 @@
 
 const express = require('express');
 const router = express.Router();
-const { verifySupabaseAuth } = require('../middleware/verifySupabaseAuth');
+const verifySupabaseAuth = require('../middleware/verifySupabaseAuth');
 const { getSupabaseClientWithJWT } = require('../config/supabase');
 
 /**
@@ -13,15 +13,22 @@ const { getSupabaseClientWithJWT } = require('../config/supabase');
  */
 router.post('/check-prices', verifySupabaseAuth, async (req, res) => {
   try {
-    console.log('[MonitoringRoutes] POST /api/monitoring/check-prices received for user:', req.user.id);
+    console.log('[MonitoringRoutes] POST /api/monitoring/check-prices received for user:', req.user.sub);
     
     // Get user's events for price checking
-    const userSupabase = getSupabaseClientWithJWT(req.headers.authorization.split(' ')[1]);
+    const authHeader = req.headers.authorization;
+    const userJWT = authHeader && authHeader.startsWith('Bearer ') ? authHeader.split(' ')[1] : null;
+    
+    if (!userJWT) {
+      return res.status(401).json({ error: 'Missing or invalid authorization token' });
+    }
+    
+    const userSupabase = getSupabaseClientWithJWT(userJWT);
     
     const { data: events, error } = await userSupabase
       .from('events')
       .select('*')
-      .eq('user_id', req.user.id)
+      .eq('user_id', req.user.sub)
       .order('created_at', { ascending: false })
       .limit(10); // Check last 10 events for performance
     
@@ -84,15 +91,22 @@ router.post('/check-prices', verifySupabaseAuth, async (req, res) => {
  */
 router.get('/status', verifySupabaseAuth, async (req, res) => {
   try {
-    console.log('[MonitoringRoutes] GET /api/monitoring/status received for user:', req.user.id);
+    console.log('[MonitoringRoutes] GET /api/monitoring/status received for user:', req.user.sub);
     
-    const userSupabase = getSupabaseClientWithJWT(req.headers.authorization.split(' ')[1]);
+    const authHeader = req.headers.authorization;
+    const userJWT = authHeader && authHeader.startsWith('Bearer ') ? authHeader.split(' ')[1] : null;
+    
+    if (!userJWT) {
+      return res.status(401).json({ error: 'Missing or invalid authorization token' });
+    }
+    
+    const userSupabase = getSupabaseClientWithJWT(userJWT);
     
     // Get user's events count
     const { count, error } = await userSupabase
       .from('events')
       .select('*', { count: 'exact', head: true })
-      .eq('user_id', req.user.id);
+      .eq('user_id', req.user.sub);
     
     if (error) {
       console.error('[MonitoringRoutes] Error getting event count:', error);

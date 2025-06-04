@@ -8,7 +8,7 @@ const { getSupabaseClientWithJWT } = require('../config/supabase');
 router.post('/interpret', verifySupabaseAuth, async (req, res) => {
   try {
     const { eventData, requestType = 'basic' } = req.body;
-    const userJWT = req.headers.authorization?.replace('Bearer ', '');
+    const userJWT = req.headers.authorization?.split(' ')[1];
     
     if (!eventData) {
       return res.status(400).json({
@@ -168,7 +168,7 @@ router.post('/quick-insight', verifySupabaseAuth, async (req, res) => {
 // GET /api/ai/user-insights - Get historical insights for dashboard
 router.get('/user-insights', verifySupabaseAuth, async (req, res) => {
   try {
-    const userJWT = req.headers.authorization?.replace('Bearer ', '');
+    const userJWT = req.headers.authorization?.split(' ')[1];
     const userSupabase = getSupabaseClientWithJWT(userJWT);
     
     // Get user's event history
@@ -268,6 +268,123 @@ router.get('/user-insights', verifySupabaseAuth, async (req, res) => {
     res.status(500).json({
       success: false,
       error: 'Failed to generate user insights'
+    });
+  }
+});
+
+// POST /api/ai/conversation - Handle natural language conversation with Tru
+router.post('/conversation', verifySupabaseAuth, async (req, res) => {
+  try {
+    const { question, conversationHistory = [] } = req.body;
+    const userJWT = req.headers.authorization?.split(' ')[1];
+    
+    if (!question || typeof question !== 'string' || question.trim().length === 0) {
+      return res.status(400).json({
+        success: false,
+        error: 'Question is required and must be a non-empty string'
+      });
+    }
+
+    // Get user's event history for context
+    const userSupabase = getSupabaseClientWithJWT(userJWT);
+    const { data: userEvents, error: eventsError } = await userSupabase
+      .from('events')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .limit(100); // Last 100 events for conversation context
+
+    if (eventsError) {
+      console.error('Error fetching user events for conversation:', eventsError);
+      return res.status(500).json({
+        success: false,
+        error: 'Failed to fetch user event history'
+      });
+    }
+
+    // Build comprehensive user context
+    const userContext = {
+      userEvents: userEvents || [],
+      totalEvents: userEvents?.length || 0,
+      conversationHistory: conversationHistory.slice(-5) // Last 5 exchanges for context
+    };
+
+    // Calculate user statistics
+    if (userEvents && userEvents.length > 0) {
+      const validEvents = userEvents.filter(event => event.base_price && event.total_price);
+      
+      if (validEvents.length > 0) {
+        // Calculate average fee percentage
+        const feePercentages = validEvents.map(event => 
+          ((event.total_price - event.base_price) / event.base_price) * 100
+        );
+        userContext.averageFeePercentage = feePercentages.reduce((sum, fee) => sum + fee, 0) / feePercentages.length;
+        
+        // Calculate total fees paid
+        userContext.totalFees = validEvents.reduce((sum, event) => 
+          sum + (event.total_price - event.base_price), 0
+        );
+        
+        // Platform statistics
+        userContext.platformStats = {};
+        validEvents.forEach(event => {
+          const platform = event.source_platform;
+          userContext.platformStats[platform] = (userContext.platformStats[platform] || 0) + 1;
+        });
+        
+        // Recent trends (last 10 events vs previous 10)
+        if (validEvents.length >= 10) {
+          const recent10 = validEvents.slice(0, 10);
+          const previous10 = validEvents.slice(10, 20);
+          
+          const recentAvg = recent10.reduce((sum, event) => 
+            sum + ((event.total_price - event.base_price) / event.base_price) * 100, 0
+          ) / recent10.length;
+          
+          const previousAvg = previous10.reduce((sum, event) => 
+            sum + ((event.total_price - event.base_price) / event.base_price) * 100, 0
+          ) / previous10.length;
+          
+          userContext.recentTrend = {
+            recentAverage: recentAvg,
+            previousAverage: previousAvg,
+            improving: recentAvg < previousAvg
+          };
+        }
+      }
+    }
+
+    // Get AI response
+    const aiResponse = await aiService.handleConversation(question.trim(), userContext);
+    
+    // Store conversation in database (optional - for future conversation history)
+    // This could be implemented later if we want persistent conversation history
+    
+    res.json({
+      success: true,
+      data: {
+        response: aiResponse.response,
+        type: aiResponse.type,
+        timestamp: aiResponse.timestamp,
+        context: {
+          eventsAnalyzed: userContext.totalEvents,
+          averageFee: userContext.averageFeePercentage?.toFixed(1) || 'N/A',
+          conversationLength: conversationHistory.length
+        },
+        suggestions: [
+          "Tell me about my fee patterns",
+          "Which platform should I use?",
+          "How can I save more money?",
+          "Explain my recent purchases"
+        ]
+      }
+    });
+
+  } catch (error) {
+    console.error('Error in AI conversation:', error);
+    res.status(500).json({
+      success: false,
+      error: 'Failed to process conversation',
+      details: process.env.NODE_ENV === 'development' ? error.message : undefined
     });
   }
 });

@@ -16,6 +16,267 @@ let dashboardState = {
   lastUpdated: null
 };
 
+// ===== PHASE VIII: ASK TRU CONVERSATIONAL INTERFACE =====
+
+/**
+ * Ask Tru conversation state
+ */
+let conversationState = {
+  isVisible: false,
+  conversationHistory: [],
+  isLoading: false
+};
+
+/**
+ * Initialize Ask Tru interface
+ */
+function initializeAskTru() {
+  const askTruSection = document.getElementById('ask-tru-section');
+  const questionInput = document.getElementById('tru-question-input');
+  const sendButton = document.getElementById('send-question-btn');
+  const inputStatus = document.getElementById('input-status');
+
+  if (!askTruSection || !questionInput || !sendButton) {
+    console.warn('Ask Tru elements not found in DOM');
+    return;
+  }
+
+  // Add event listeners
+  sendButton.addEventListener('click', handleSendQuestion);
+  questionInput.addEventListener('keypress', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      handleSendQuestion();
+    }
+  });
+
+  // Add suggestion chip listeners
+  const suggestionChips = document.querySelectorAll('.suggestion-chip');
+  suggestionChips.forEach(chip => {
+    chip.addEventListener('click', () => {
+      const question = chip.getAttribute('data-question');
+      if (question) {
+        questionInput.value = question;
+        handleSendQuestion();
+      }
+    });
+  });
+
+  console.log('✅ Ask Tru interface initialized');
+}
+
+/**
+ * Show/hide Ask Tru interface based on authentication status
+ */
+function toggleAskTruVisibility(isAuthenticated) {
+  const askTruSection = document.getElementById('ask-tru-section');
+  if (askTruSection) {
+    if (isAuthenticated) {
+      askTruSection.style.display = 'flex';
+      conversationState.isVisible = true;
+      
+      // Initialize if not already done
+      if (!askTruSection.dataset.initialized) {
+        initializeAskTru();
+        askTruSection.dataset.initialized = 'true';
+      }
+    } else {
+      askTruSection.style.display = 'none';
+      conversationState.isVisible = false;
+    }
+  }
+}
+
+/**
+ * Handle sending a question to Tru
+ */
+async function handleSendQuestion() {
+  const questionInput = document.getElementById('tru-question-input');
+  const sendButton = document.getElementById('send-question-btn');
+  const inputStatus = document.getElementById('input-status');
+  
+  if (!questionInput || !sendButton || !inputStatus) return;
+  
+  const question = questionInput.value.trim();
+  if (!question || conversationState.isLoading) return;
+
+  try {
+    // Update UI state
+    conversationState.isLoading = true;
+    sendButton.disabled = true;
+    questionInput.disabled = true;
+    inputStatus.textContent = 'Asking Tru...';
+    inputStatus.className = 'input-status loading';
+
+    // Add user message to conversation
+    addMessageToConversation(question, 'user');
+    
+    // Clear input
+    questionInput.value = '';
+
+    // Show typing indicator
+    showTypingIndicator();
+
+    // Get auth token
+    const authStatus = await getAuthStatus();
+    if (!authStatus || !authStatus.accessToken) {
+      throw new Error('Please sign in to ask Tru questions');
+    }
+
+    // Send question to backend
+    const response = await fetch('http://localhost:3000/api/ai/conversation', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${authStatus.accessToken}`
+      },
+      body: JSON.stringify({
+        question: question,
+        conversationHistory: conversationState.conversationHistory.slice(-10) // Last 10 exchanges
+      })
+    });
+
+    if (!response.ok) {
+      const errorData = await response.json();
+      throw new Error(errorData.error || `HTTP ${response.status}`);
+    }
+
+    const data = await response.json();
+    
+    if (data.success && data.data) {
+      // Remove typing indicator
+      hideTypingIndicator();
+      
+      // Add Tru's response to conversation
+      addMessageToConversation(data.data.response, 'tru');
+      
+      // Update conversation history
+      conversationState.conversationHistory.push({
+        question: question,
+        response: data.data.response,
+        timestamp: data.data.timestamp
+      });
+
+      // Update status
+      inputStatus.textContent = `Tru analyzed ${data.data.context.eventsAnalyzed} events`;
+      inputStatus.className = 'input-status success';
+      
+    } else {
+      throw new Error('Invalid response from Tru');
+    }
+
+  } catch (error) {
+    console.error('❌ Error asking Tru:', error);
+    
+    // Remove typing indicator
+    hideTypingIndicator();
+    
+    // Add error message
+    addMessageToConversation(
+      `Sorry, I'm having trouble right now. ${error.message.includes('sign in') ? 'Please make sure you\'re signed in.' : 'Please try again in a moment.'}`,
+      'tru',
+      true
+    );
+    
+    // Update status
+    inputStatus.textContent = `Error: ${error.message}`;
+    inputStatus.className = 'input-status error';
+    
+  } finally {
+    // Reset UI state
+    conversationState.isLoading = false;
+    sendButton.disabled = false;
+    questionInput.disabled = false;
+    
+    // Clear status after delay
+    setTimeout(() => {
+      if (inputStatus) {
+        inputStatus.textContent = '';
+        inputStatus.className = 'input-status';
+      }
+    }, 3000);
+  }
+}
+
+/**
+ * Add a message to the conversation display
+ */
+function addMessageToConversation(message, sender, isError = false) {
+  const conversationContainer = document.getElementById('conversation-container');
+  if (!conversationContainer) return;
+
+  const messageDiv = document.createElement('div');
+  messageDiv.className = sender === 'user' ? 'user-message' : 'tru-message';
+  
+  const avatar = sender === 'user' ? '👤' : '🤖';
+  const avatarClass = sender === 'user' ? 'user-avatar' : 'tru-avatar';
+  
+  messageDiv.innerHTML = `
+    <div class="message-avatar ${avatarClass}">${avatar}</div>
+    <div class="message-content ${isError ? 'error-message' : ''}">
+      <p>${message}</p>
+    </div>
+  `;
+
+  conversationContainer.appendChild(messageDiv);
+  
+  // Scroll to bottom
+  conversationContainer.scrollTop = conversationContainer.scrollHeight;
+}
+
+/**
+ * Show typing indicator
+ */
+function showTypingIndicator() {
+  const conversationContainer = document.getElementById('conversation-container');
+  if (!conversationContainer) return;
+
+  const typingDiv = document.createElement('div');
+  typingDiv.className = 'tru-message typing-indicator-message';
+  typingDiv.id = 'typing-indicator';
+  
+  typingDiv.innerHTML = `
+    <div class="message-avatar">🤖</div>
+    <div class="typing-indicator">
+      <span>Tru is thinking</span>
+      <div class="typing-dots">
+        <div class="typing-dot"></div>
+        <div class="typing-dot"></div>
+        <div class="typing-dot"></div>
+      </div>
+    </div>
+  `;
+
+  conversationContainer.appendChild(typingDiv);
+  conversationContainer.scrollTop = conversationContainer.scrollHeight;
+}
+
+/**
+ * Hide typing indicator
+ */
+function hideTypingIndicator() {
+  const typingIndicator = document.getElementById('typing-indicator');
+  if (typingIndicator) {
+    typingIndicator.remove();
+  }
+}
+
+/**
+ * Get current auth status
+ */
+function getAuthStatus() {
+  return new Promise((resolve) => {
+    chrome.storage.local.get(TRUFARE_AUTH_STATUS_KEY, (result) => {
+      if (chrome.runtime.lastError) {
+        console.error('Error getting auth status:', chrome.runtime.lastError);
+        resolve(null);
+      } else {
+        resolve(result[TRUFARE_AUTH_STATUS_KEY]);
+      }
+    });
+  });
+}
+
 document.addEventListener('DOMContentLoaded', () => {
   const statusText = document.getElementById('status-text');
   const signInButton = document.getElementById('sign-in-button');
@@ -57,6 +318,9 @@ document.addEventListener('DOMContentLoaded', () => {
       // Clear dashboard when not authenticated
       clearDashboard();
     }
+    
+    // Show/hide Ask Tru based on authentication
+    toggleAskTruVisibility(authStatus && authStatus.isAuthenticated);
   };
 
   // Function to update chrome.storage.local and the UI
@@ -466,7 +730,13 @@ async function handleTriggerPriceCheck() {
 
       // Refresh dashboard data after price check
       setTimeout(() => {
-        loadDashboard();
+        // Get current auth status and reload dashboard data
+        chrome.storage.local.get(TRUFARE_AUTH_STATUS_KEY, (result) => {
+          const authStatus = result[TRUFARE_AUTH_STATUS_KEY];
+          if (authStatus && authStatus.accessToken) {
+            loadDashboardData(authStatus.accessToken);
+          }
+        });
       }, 1000);
 
     } else {

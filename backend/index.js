@@ -22,23 +22,40 @@ const PORT = process.env.PORT || 3000;
 
 // CORS configuration for Chrome extension
 const corsOptions = {
-  origin: [
+  origin: function (origin, callback) {
+    // Allow requests with no origin (like mobile apps or curl requests)
+    if (!origin) return callback(null, true);
+    
+    // Allow all chrome-extension origins
+    if (origin.startsWith('chrome-extension://')) {
+      return callback(null, true);
+    }
+    
+    // Allow specific web origins
+    const allowedOrigins = [
     'https://seatgeek.com',
     'https://www.seatgeek.com',
     'https://ticketmaster.com',
     'https://www.ticketmaster.com',
     'https://stubhub.com',
     'https://www.stubhub.com',
-    'chrome-extension://gmnojemnnijmbljjkmonjediaagehfpg', // Specific extension ID
-    'chrome-extension://*', // Allow all Chrome extensions as fallback
-    'http://localhost:3000', // For development
-    'http://127.0.0.1:3000'  // For development
-  ],
+      'http://localhost:3000',
+      'http://127.0.0.1:3000'
+    ];
+    
+    if (allowedOrigins.includes(origin)) {
+      return callback(null, true);
+    }
+    
+    // Log rejected origins for debugging
+    console.log('🚫 CORS rejected origin:', origin);
+    callback(new Error('Not allowed by CORS'));
+  },
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With'],
   preflightContinue: false,
-  optionsSuccessStatus: 200 // Some legacy browsers (IE11, various SmartTVs) choke on 204
+  optionsSuccessStatus: 200
 };
 
 // Apply CORS middleware

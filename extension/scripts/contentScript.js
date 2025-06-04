@@ -163,9 +163,14 @@ function sendExtractionResult(extractedData) {
         if (response.eventSummary) {
           showExtractionFeedback(response.eventSummary);
           setButtonState('success'); // Update button to success state
-          
-          // Show AI insights badge if available
-          updateAIBadgeFromResponse(response);
+        }
+        
+        // Show AI insights badge if available (regardless of event summary)
+        updateAIBadgeFromResponse(response);
+        
+        // If no event summary but we have success, still show success state
+        if (!response.eventSummary) {
+          setButtonState('success');
         }
       } else {
         console.error('[ContentScript] Background script error:', response?.error);

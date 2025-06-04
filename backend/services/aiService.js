@@ -297,6 +297,144 @@ Keep it concise, helpful, and focused on actionable insights.`;
       return "Much higher fees than your typical purchases";
     }
   }
+
+  // ===== PHASE VIII: CONVERSATIONAL AI INTERFACE =====
+
+  /**
+   * Handle natural language conversation about user's ticket data
+   * @param {string} userQuestion - Natural language question from user
+   * @param {Object} userContext - User's event history and preferences
+   * @returns {Promise<Object>} - Conversational response
+   */
+  async handleConversation(userQuestion, userContext) {
+    if (!this.anthropicApiKey) {
+      return this.fallbackConversationResponse(userQuestion, userContext);
+    }
+
+    try {
+      const prompt = this.buildConversationPrompt(userQuestion, userContext);
+      
+      const response = await axios.post(this.apiUrl, {
+        model: "claude-3-5-sonnet-20241022",
+        max_tokens: 800,
+        messages: [{
+          role: "user",
+          content: prompt
+        }]
+      }, {
+        headers: {
+          'Authorization': `Bearer ${this.anthropicApiKey}`,
+          'Content-Type': 'application/json',
+          'anthropic-version': '2023-06-01'
+        }
+      });
+
+      const aiResponse = response.data.content[0].text;
+      return this.parseConversationResponse(aiResponse, userQuestion, userContext);
+      
+    } catch (error) {
+      console.error('Error in AI conversation:', error);
+      return this.fallbackConversationResponse(userQuestion, userContext);
+    }
+  }
+
+  /**
+   * Build conversation prompt for Claude
+   */
+  buildConversationPrompt(userQuestion, userContext) {
+    const { userEvents, totalSavings, averageFeePercentage, platformStats } = userContext;
+    
+    return `You are Tru, TruFare's friendly AI assistant that helps users understand their ticket purchasing patterns and save money on fees.
+
+User's Ticket History:
+- Total Events Tracked: ${userEvents?.length || 0}
+- Total Fees Paid: $${((userContext.totalFees || 0) / 100).toFixed(2)}
+- Average Fee Percentage: ${averageFeePercentage?.toFixed(1) || 'N/A'}%
+- Platform Usage: ${platformStats ? Object.entries(platformStats).map(([platform, count]) => `${platform}: ${count} events`).join(', ') : 'No data'}
+
+Recent Events (last 5):
+${userEvents?.slice(0, 5).map(event => 
+  `- ${event.event_title} at ${event.venue} (${event.source_platform}): $${(event.base_price/100).toFixed(2)} → $${(event.total_price/100).toFixed(2)} (${(((event.total_price - event.base_price) / event.base_price) * 100).toFixed(1)}% fees)`
+).join('\n') || 'No events tracked yet'}
+
+User Question: "${userQuestion}"
+
+Respond as Tru in a friendly, helpful tone. Provide specific insights based on their actual data. Keep responses conversational but informative. Include actionable recommendations when relevant.
+
+Focus on:
+- Answering their specific question with data from their history
+- Providing personalized insights and recommendations
+- Being encouraging about their savings journey
+- Offering specific, actionable advice
+
+Respond in plain text (not JSON), keeping it conversational and under 200 words.`;
+  }
+
+  /**
+   * Parse and structure conversation response
+   */
+  parseConversationResponse(aiResponse, userQuestion, userContext) {
+    return {
+      response: aiResponse.trim(),
+      type: 'conversation',
+      timestamp: new Date().toISOString(),
+      question: userQuestion,
+      context: {
+        eventsAnalyzed: userContext.userEvents?.length || 0,
+        averageFee: userContext.averageFeePercentage?.toFixed(1) || 'N/A'
+      }
+    };
+  }
+
+  /**
+   * Fallback conversation response when AI is unavailable
+   */
+  fallbackConversationResponse(userQuestion, userContext) {
+    const { userEvents, averageFeePercentage } = userContext;
+    const eventCount = userEvents?.length || 0;
+    
+    // Simple pattern matching for common questions
+    const question = userQuestion.toLowerCase();
+    
+    let response = "I'm here to help you understand your ticket fees! ";
+    
+    if (question.includes('fee') && question.includes('high')) {
+      response += `Based on your ${eventCount} tracked events, your average fee is ${averageFeePercentage?.toFixed(1) || 'unknown'}%. `;
+      if (averageFeePercentage > 20) {
+        response += "That's on the higher side - consider checking SeatGeek or StubHub for better deals.";
+      } else {
+        response += "That's actually pretty reasonable for ticket fees!";
+      }
+    } else if (question.includes('platform') || question.includes('site')) {
+      response += "From your history, I'd recommend comparing prices across SeatGeek, Ticketmaster, and StubHub. ";
+      response += "SeatGeek often has lower fees, while Ticketmaster sometimes has exclusive access to certain events.";
+    } else if (question.includes('save') || question.includes('money')) {
+      response += `You've tracked ${eventCount} events so far. `;
+      response += "To save more, try checking multiple platforms, avoid peak buying times, and consider events with lower demand.";
+    } else if (question.includes('pattern') || question.includes('trend')) {
+      response += `Looking at your ${eventCount} events, `;
+      if (averageFeePercentage) {
+        response += `your average fee is ${averageFeePercentage.toFixed(1)}%. `;
+        response += averageFeePercentage < 18 ? "You're doing great at finding good deals!" : "There's room to find better deals.";
+      } else {
+        response += "I need more data to identify patterns. Keep tracking events!";
+      }
+    } else {
+      response += `You've tracked ${eventCount} events with an average fee of ${averageFeePercentage?.toFixed(1) || 'unknown'}%. `;
+      response += "Ask me about your fee patterns, platform recommendations, or savings opportunities!";
+    }
+    
+    return {
+      response: response,
+      type: 'fallback',
+      timestamp: new Date().toISOString(),
+      question: userQuestion,
+      context: {
+        eventsAnalyzed: eventCount,
+        averageFee: averageFeePercentage?.toFixed(1) || 'N/A'
+      }
+    };
+  }
 }
 
 module.exports = new AIService(); 

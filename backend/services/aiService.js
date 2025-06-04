@@ -353,9 +353,12 @@ User's Ticket History:
 - Platform Usage: ${platformStats ? Object.entries(platformStats).map(([platform, count]) => `${platform}: ${count} events`).join(', ') : 'No data'}
 
 Recent Events (last 5):
-${userEvents?.slice(0, 5).map(event => 
-  `- ${event.event_title} at ${event.venue} (${event.source_platform}): $${(event.base_price/100).toFixed(2)} → $${(event.total_price/100).toFixed(2)} (${(((event.total_price - event.base_price) / event.base_price) * 100).toFixed(1)}% fees)`
-).join('\n') || 'No events tracked yet'}
+${userEvents?.slice(0, 5).map(event => {
+  const basePrice = event.base_price || 0;
+  const totalPrice = event.total_price || 0;
+  const feePercentage = basePrice > 0 ? (((totalPrice - basePrice) / basePrice) * 100).toFixed(1) : 'N/A';
+  return `- ${event.event_title || 'Event'} at ${event.venue || 'Unknown venue'} (${event.source_platform}): $${(basePrice/100).toFixed(2)} → $${(totalPrice/100).toFixed(2)} (${feePercentage}% fees)`;
+}).join('\n') || 'No events tracked yet'}
 
 User Question: "${userQuestion}"
 

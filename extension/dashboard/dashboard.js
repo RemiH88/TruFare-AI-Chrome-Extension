@@ -208,7 +208,7 @@ function addMessageToConversation(message, sender, isError = false) {
   const messageDiv = document.createElement('div');
   messageDiv.className = sender === 'user' ? 'user-message' : 'tru-message';
   
-  const avatar = sender === 'user' ? '👤' : '🤖';
+      const avatar = sender === 'user' ? '👤' : '<img src="../logos/icon48.png" alt="Tru" style="width: 24px; height: 24px; border-radius: 50%;">';
   const avatarClass = sender === 'user' ? 'user-avatar' : 'tru-avatar';
   
   messageDiv.innerHTML = `
@@ -236,7 +236,7 @@ function showTypingIndicator() {
   typingDiv.id = 'typing-indicator';
   
   typingDiv.innerHTML = `
-    <div class="message-avatar">🤖</div>
+    <div class="message-avatar"><img src="../logos/icon48.png" alt="Tru" style="width: 24px; height: 24px; border-radius: 50%;"></div>
     <div class="typing-indicator">
       <span>Tru is thinking</span>
       <div class="typing-dots">

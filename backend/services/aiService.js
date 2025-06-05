@@ -186,7 +186,7 @@ class AIService {
         }]
       }, {
         headers: {
-          'Authorization': `Bearer ${this.anthropicApiKey}`,
+          'x-api-key': this.anthropicApiKey,
           'Content-Type': 'application/json',
           'anthropic-version': '2023-06-01'
         }
@@ -323,7 +323,7 @@ Keep it concise, helpful, and focused on actionable insights.`;
         }]
       }, {
         headers: {
-          'Authorization': `Bearer ${this.anthropicApiKey}`,
+          'x-api-key': this.anthropicApiKey,
           'Content-Type': 'application/json',
           'anthropic-version': '2023-06-01'
         }

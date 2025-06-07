@@ -37,6 +37,10 @@ async function initializeAuthStatus() {
   try {
     console.log('🔐 Initializing auth status...');
     
+    // Get existing auth status first to preserve accessToken
+    const result = await chrome.storage.local.get([TRUFARE_AUTH_STATUS_KEY]);
+    const existingAuth = result[TRUFARE_AUTH_STATUS_KEY] || {};
+    
     // Get current Supabase session
     const { data: { session }, error } = await supabase.auth.getSession();
     
@@ -44,12 +48,38 @@ async function initializeAuthStatus() {
       console.error('❌ Error getting Supabase session:', error);
     }
 
-    const authStatus = {
-      isAuthenticated: !!session,
-      userId: session?.user?.id || null,
-      email: session?.user?.email || null,
-      lastChecked: new Date().toISOString()
-    };
+    // 🔑 CRITICAL FIX: Preserve existing auth status when no Supabase session
+    // Chrome extensions don't maintain persistent Supabase sessions across reloads
+    let authStatus;
+    
+    if (session) {
+      // Fresh session available - use it
+      authStatus = {
+        isAuthenticated: true,
+        userId: session.user?.id || null,
+        email: session.user?.email || null,
+        accessToken: session.access_token,
+        expiresAt: session.expires_at,
+        lastChecked: new Date().toISOString()
+      };
+    } else if (existingAuth.accessToken && existingAuth.isAuthenticated) {
+      // No session but we have stored auth - preserve it
+      console.log('🔄 No Supabase session found, preserving existing auth status');
+      authStatus = {
+        ...existingAuth,
+        lastChecked: new Date().toISOString()
+      };
+    } else {
+      // No session and no stored auth - user not authenticated
+      authStatus = {
+        isAuthenticated: false,
+        userId: null,
+        email: null,
+        accessToken: null,
+        expiresAt: null,
+        lastChecked: new Date().toISOString()
+      };
+    }
 
     // Store auth status
     await setAuthStatus(authStatus);
@@ -77,6 +107,20 @@ async function setAuthStatus(authStatus) {
  */
 supabase.auth.onAuthStateChange(async (event, session) => {
   console.log('🔐 Supabase auth state changed:', event);
+  
+  // 🔑 CRITICAL: Don't override existing auth if we have a valid accessToken and this is just an INITIAL_SESSION
+  if (event === 'INITIAL_SESSION' && !session) {
+    console.log('🚫 Ignoring INITIAL_SESSION with no session - checking if we have existing auth...');
+    
+    // Check if we already have valid auth status stored
+    const result = await chrome.storage.local.get([TRUFARE_AUTH_STATUS_KEY]);
+    const existingAuth = result[TRUFARE_AUTH_STATUS_KEY];
+    
+    if (existingAuth?.accessToken && existingAuth?.isAuthenticated) {
+      console.log('✅ Existing valid auth found - preserving it instead of overriding');
+      return; // Don't override existing valid auth
+    }
+  }
   
   const authStatus = {
     isAuthenticated: !!session,
@@ -465,15 +509,24 @@ async function sendPriceChangeNotification(priceChange) {
   if (!notificationService) return;
   
   try {
+    // Create eventData object in the format expected by notification service
+    const eventData = {
+      event_title: priceChange.eventName,
+      venue: priceChange.venue,
+      eventUrl: null // We don't have the URL in price check data
+    };
+    
     if (priceChange.type === 'decrease') {
       await notificationService.notifyPriceDrop(
-        `Price Drop: ${priceChange.eventName}`,
-        priceChange
+        eventData,
+        priceChange.oldPrice,
+        priceChange.newPrice
       );
     } else if (priceChange.type === 'increase') {
       await notificationService.notifyPriceIncrease(
-        `Price Increase: ${priceChange.eventName}`,
-        priceChange
+        eventData,
+        priceChange.oldPrice,
+        priceChange.newPrice
       );
     }
   } catch (error) {
@@ -493,5 +546,8 @@ chrome.runtime.onInstalled.addListener(async (details) => {
   await initializeAuthStatus();
   await initializePriceMonitoring();
 });
+
+// Initialize auth status immediately when script loads (including reloads)
+initializeAuthStatus();
 
 console.log('✅ TruFare Background Script initialized (Phase VII State)'); 

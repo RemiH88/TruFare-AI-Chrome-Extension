@@ -382,11 +382,10 @@ document.addEventListener('DOMContentLoaded', () => {
       } else if (result.user && result.session) {
         console.log("[Dashboard] Chrome OAuth Sign-In successful:", result.user);
         
-        // Store the authentication status with the proper Supabase JWT
+        // ChromeOAuth handler already got the Supabase JWT from backend
+        // result.session.access_token is already a Supabase JWT, not a Google token
+        console.log("[Dashboard] Using Supabase JWT from ChromeOAuth handler");
         setAuthStatus(result.user, result.session);
-        
-        // Sync with backend using the proper Supabase JWT
-        await syncBackendSession(result.session.access_token);
       } else {
         console.warn("[Dashboard] Chrome OAuth completed but no user/session data received.");
         setAuthStatus(null);
@@ -414,28 +413,61 @@ document.addEventListener('DOMContentLoaded', () => {
   if (signInButton) signInButton.onclick = handleSignIn;
   if (signOutButton) signOutButton.onclick = handleSignOut;
 
-  const syncBackendSession = async (supabaseJWT) => {
-    if (!supabaseJWT) {
-      console.log('No Supabase JWT available, skipping backend sync.');
-      return;
-    }
-    console.log('[Dashboard] Syncing session with backend using Supabase JWT...');
+  // CRITICAL: Check for existing authentication on startup
+  (async () => {
+    console.log('[Dashboard] Checking for existing authentication on startup...');
     try {
-      const response = await fetch('http://localhost:3000/api/auth/session', {
+      const existingAuthStatus = await getAuthStatus();
+      if (existingAuthStatus && existingAuthStatus.isAuthenticated) {
+        console.log('[Dashboard] Found existing authentication:', existingAuthStatus);
+        updateUI(existingAuthStatus);
+      } else {
+        console.log('[Dashboard] No existing authentication found');
+        updateUI(null);
+      }
+    } catch (error) {
+      console.error('[Dashboard] Error checking existing authentication:', error);
+      updateUI(null);
+    }
+  })();
+
+  // Listen for auth status changes (e.g., from background script)
+  chrome.storage.onChanged.addListener((changes, areaName) => {
+    if (areaName === 'local' && changes[TRUFARE_AUTH_STATUS_KEY]) {
+      console.log('[Dashboard] Auth status changed in storage:', changes[TRUFARE_AUTH_STATUS_KEY].newValue);
+      updateUI(changes[TRUFARE_AUTH_STATUS_KEY].newValue);
+    }
+  });
+
+  const syncBackendSession = async (googleAccessToken, userInfo) => {
+    if (!googleAccessToken || !userInfo) {
+      console.log('No Google access token or user info available, skipping backend sync.');
+      return null;
+    }
+    console.log('[Dashboard] Syncing session with backend using Google access token...');
+    try {
+      const response = await fetch('http://localhost:3000/api/auth/chrome-extension', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${supabaseJWT}`, // Now using proper Supabase JWT
         },
+        body: JSON.stringify({
+          access_token: googleAccessToken,
+          user_info: userInfo
+        })
       });
       const responseData = await response.json();
       if (!response.ok) {
         console.error('[Dashboard] Backend session sync failed:', responseData.message || response.statusText);
+        return null;
       } else {
         console.log('[Dashboard] Backend session sync successful:', responseData);
+        // Return the Supabase JWT from backend (it's in session.access_token)
+        return responseData.session?.access_token;
       }
     } catch (error) {
-      console.error('[Dashboard] Error calling backend /api/auth/session:', error);
+      console.error('[Dashboard] Error calling backend /api/auth/chrome-extension:', error);
+      return null;
     }
   };
 
@@ -728,16 +760,7 @@ async function handleTriggerPriceCheck() {
         }, 2000);
       }
 
-      // Refresh dashboard data after price check
-      setTimeout(() => {
-        // Get current auth status and reload dashboard data
-        chrome.storage.local.get(TRUFARE_AUTH_STATUS_KEY, (result) => {
-          const authStatus = result[TRUFARE_AUTH_STATUS_KEY];
-          if (authStatus && authStatus.accessToken) {
-            loadDashboardData(authStatus.accessToken);
-          }
-        });
-      }, 1000);
+      // Note: Dashboard will auto-refresh from storage changes if needed
 
     } else {
       throw new Error(response.error || 'Price check failed');
@@ -770,7 +793,7 @@ async function handleTestNotification() {
 
     console.log('🧪 Testing notification system...');
     
-    // Send message to background script to fetch notifications
+    // Send message to background script to test notifications
     const response = await chrome.runtime.sendMessage({
       type: 'GET_NOTIFICATIONS'
     });
@@ -781,7 +804,7 @@ async function handleTestNotification() {
       if (testBtn) {
         testBtn.textContent = '✅ Test Complete';
         setTimeout(() => {
-          testBtn.textContent = 'Test Notification';
+          testBtn.textContent = '🔔 Test Notifications';
           testBtn.disabled = false;
         }, 2000);
       }
@@ -797,7 +820,7 @@ async function handleTestNotification() {
     if (testBtn) {
       testBtn.textContent = '❌ Error';
       setTimeout(() => {
-        testBtn.textContent = 'Test Notification';
+        testBtn.textContent = '🔔 Test Notifications';
         testBtn.disabled = false;
       }, 2000);
     }

@@ -109,27 +109,46 @@ export class ChromeOAuthHandler {
     return new Promise((resolve, reject) => {
       console.log('[ChromeOAuth] Requesting access token using chrome.identity.getAuthToken...');
       
-      chrome.identity.getAuthToken(
-        { 
-          interactive: true
-        },
-        (token) => {
-          if (chrome.runtime.lastError) {
-            console.error('[ChromeOAuth] Chrome identity error:', chrome.runtime.lastError.message);
-            reject(new Error(chrome.runtime.lastError.message));
-            return;
-          }
-
-          if (!token) {
-            reject(new Error('No access token received from chrome.identity.getAuthToken'));
-            return;
-          }
-
-          console.log('[ChromeOAuth] Successfully received access token');
-          resolve(token);
+      // First, try to get any cached token and remove it to force a fresh one
+      chrome.identity.getAuthToken({ interactive: false }, (cachedToken) => {
+        if (cachedToken) {
+          console.log('[ChromeOAuth] Found cached token, removing to force fresh token...');
+          chrome.identity.removeCachedAuthToken({ token: cachedToken }, () => {
+            // Now get a fresh token
+            this.getFreshToken(resolve, reject);
+          });
+        } else {
+          // No cached token, get fresh token directly
+          this.getFreshToken(resolve, reject);
         }
-      );
+      });
     });
+  }
+
+  /**
+   * Helper method to get a fresh token
+   */
+  getFreshToken(resolve, reject) {
+    chrome.identity.getAuthToken(
+      { 
+        interactive: true
+      },
+      (token) => {
+        if (chrome.runtime.lastError) {
+          console.error('[ChromeOAuth] Chrome identity error:', chrome.runtime.lastError.message);
+          reject(new Error(chrome.runtime.lastError.message));
+          return;
+        }
+
+        if (!token) {
+          reject(new Error('No access token received from chrome.identity.getAuthToken'));
+          return;
+        }
+
+        console.log('[ChromeOAuth] Successfully received fresh access token');
+        resolve(token);
+      }
+    );
   }
 
   /**

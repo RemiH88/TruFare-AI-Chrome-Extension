@@ -25,18 +25,21 @@ const extractionEngine = new ExtractionEngine();
 
 // --- Platform Detection Logic ---
 function detectPlatform() {
-  const hostname = window.location.hostname;
-  const pageTitle = document.title;
-  const href = window.location.href;
+  const hostname = window.location.hostname.toLowerCase();
+  const url = window.location.href.toLowerCase();
+  const pathname = window.location.pathname.toLowerCase();
   
-  console.log("Detecting platform for hostname:", hostname);
+  // Enhanced debugging for StubHub
+  console.log("🔍 Platform Detection Debug:", {
+    hostname: hostname,
+    pathname: pathname,
+    fullUrl: url
+  });
 
-  // Check for test page first
-  if (pageTitle.includes('SeatGeek') || 
-      document.querySelector('[data-testid="event-title"]') ||
-      href.includes('test-seatgeek-page.html') ||
-      href.startsWith('file://') && pageTitle.includes('SeatGeek')) {
-    console.log("Platform detected: SeatGeek (Test Page)");
+  // Check SeatGeek first (most specific)
+  if (hostname.includes('seatgeek.com') && 
+      (pathname.includes('/events/') || pathname.includes('/checkout') || url.includes('test-seatgeek'))) {
+    console.log("Platform detected: SeatGeek");
     return 'SeatGeek';
   }
 
@@ -47,7 +50,13 @@ function detectPlatform() {
     console.log("Platform detected: Ticketmaster");
     return 'Ticketmaster';
   } else if (hostname.includes('stubhub.com')) {
-    console.log("Platform detected: StubHub");
+    console.log("✅ Platform detected: StubHub", {
+      hostname: hostname,
+      pathname: pathname,
+      hasCheckout: pathname.includes('/checkout'),
+      hasBuy: pathname.includes('/buy'),
+      hasSecure: pathname.includes('/secure')
+    });
     return 'StubHub';
   } else if (hostname.includes('livenation.com')) {
     console.log("Platform detected: LiveNation");
@@ -57,7 +66,7 @@ function detectPlatform() {
     return 'Vivid Seats';
   }
   
-  console.log("No supported platform detected");
+  console.log("❌ No supported platform detected for hostname:", hostname);
   return null;
 }
 
@@ -524,9 +533,31 @@ async function isExtractionAvailable() {
                pathname.includes('/purchase');
                
       case 'StubHub':
-        return pathname.includes('/event/') || 
+        const stubhubAvailable = pathname.includes('/event/') || 
                pathname.includes('/checkout') || 
-               pathname.includes('/listing/');
+               pathname.includes('/listing/') ||
+               pathname.includes('/order/') ||     // StubHub order pages
+               pathname.includes('/purchase/') ||  // StubHub purchase flow
+               pathname.includes('/confirm/') ||   // StubHub confirmation pages
+               pathname.includes('/buy/') ||       // StubHub buy flow (NEW)
+               pathname.includes('/secure/') ||    // StubHub secure pages (NEW)
+               url.includes('order-summary') ||   // StubHub order summary
+               document.title.toLowerCase().includes('order summary') || // Page title check
+               document.title.toLowerCase().includes('stubhub') ||       // Generic StubHub page check
+               document.querySelector('[class*="order"]') ||             // DOM check for order elements
+               document.querySelector('[class*="checkout"]') ||          // DOM check for checkout elements
+               document.querySelector('[class*="summary"]');             // DOM check for summary elements
+        
+        console.log("🎫 StubHub Availability Check:", {
+          pathname: pathname,
+          available: stubhubAvailable,
+          hasCheckout: pathname.includes('/checkout'),
+          hasBuy: pathname.includes('/buy/'),
+          hasSecure: pathname.includes('/secure/'),
+          title: document.title
+        });
+        
+        return stubhubAvailable;
                
       case 'LiveNation':
         return pathname.includes('/event/') || 

@@ -17,6 +17,8 @@ import { BasicTicketStrategy } from './strategies/BasicTicketStrategy.js';
 import { PatternTicketStrategy } from './strategies/PatternTicketStrategy.js';
 import { SeatGeekApiStrategy } from './strategies/SeatGeekApiStrategy.js';
 import { TicketmasterApiStrategy } from './strategies/TicketmasterApiStrategy.js';
+import { StubHubApiStrategy } from './strategies/StubHubApiStrategy.js';
+import { SimpleDOMStrategy } from './strategies/SimpleDOMStrategy.js';
 import { EventModel } from './models/EventModel.js';
 
 export class ExtractionEngine {
@@ -40,11 +42,12 @@ export class ExtractionEngine {
    */
   initializeStrategies() {
     // Register strategies in priority order (highest priority first)
-    this.registerStrategy(new SeatGeekApiStrategy());
-    this.registerStrategy(new TicketmasterApiStrategy());
-    // Temporarily disabled PatternTicketStrategy to focus on BasicTicketStrategy
-    // this.registerStrategy(new PatternTicketStrategy());
-    this.registerStrategy(new BasicTicketStrategy());
+    this.registerStrategy(new SeatGeekApiStrategy()); // Priority: 80
+    this.registerStrategy(new TicketmasterApiStrategy()); // Priority: 80
+    this.registerStrategy(new StubHubApiStrategy()); // Priority: 80
+    this.registerStrategy(new PatternTicketStrategy()); // Priority: 70
+    this.registerStrategy(new BasicTicketStrategy()); // Priority: 60 
+    this.registerStrategy(new SimpleDOMStrategy()); // Priority: 50 - Fallback
 
     console.log('ExtractionEngine: Registered strategies:', 
       this.strategies.map(s => `${s.name} (priority: ${s.priority})`));

@@ -338,13 +338,16 @@ export class BasicTicketStrategy extends ExtractionStrategy {
     data.venue = this.extractTextFromSelectors(venueSelectors);
     
     // If venue not found or contains DOM artifacts, try extracting from page text patterns
-    if (!data.venue || data.venue.includes('pmDetailsSec') || data.venue.includes('D')) {
+    if (!data.venue || data.venue.includes('pmDetailsSec') || data.venue.includes('D') || 
+        data.venue.includes('restrictions') || data.venue.includes('limitations') || 
+        data.venue.includes('additional') || data.venue.includes('including') ||
+        data.venue.length > 100 || data.venue.includes('venues and events')) {
       // Look for text patterns like "Morongo Casino Resort and Spa, Cabazon, CA"
       const bodyText = document.body.textContent || '';
       
       // More comprehensive venue pattern
       const venuePatterns = [
-        /([A-Za-z\s&'.-]+(?:Casino|Resort|Arena|Stadium|Theater|Theatre|Centre|Center|Hall|Venue|Amphitheater|Amphitheatre|Coliseum|Auditorium|Pavilion)[A-Za-z\s&'.-]*(?:,\s*[A-Za-z\s]+,\s*[A-Z]{2})?)/i,
+        /([A-Za-z\s&'.-]+(?:Casino|Resort|Arena|Stadium|Theater|Theatre|Centre|Center|Hall|Venue|Amphitheater|Amphitheatre|Coliseum|Auditorium|Pavilion|Field)[A-Za-z\s&'.-]*(?:,\s*[A-Za-z\s]+,\s*[A-Z]{2})?)/i,
         /([A-Za-z\s&'.-]+,\s*[A-Za-z\s]+,\s*[A-Z]{2})/i  // Generic "Name, City, State" pattern
       ];
       

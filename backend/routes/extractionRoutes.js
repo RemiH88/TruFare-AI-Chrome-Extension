@@ -9,11 +9,13 @@ const express = require('express');
 const router = express.Router();
 const SeatGeekClient = require('../api_clients/seatgeekClient');
 const TicketmasterClient = require('../api_clients/ticketmasterClient');
+const StubHubClient = require('../api_clients/stubhubClient');
 const verifySupabaseAuth = require('../middleware/verifySupabaseAuth');
 
 // Initialize API clients
 const seatgeekClient = new SeatGeekClient();
 const ticketmasterClient = new TicketmasterClient();
+const stubhubClient = new StubHubClient();
 
 /**
  * POST /api/extraction/seatgeek
@@ -116,6 +118,56 @@ router.post('/ticketmaster', process.env.NODE_ENV === 'development' ? (req, res,
 });
 
 /**
+ * POST /api/extraction/stubhub
+ * Extract event data using StubHub API
+ */
+router.post('/stubhub', process.env.NODE_ENV === 'development' ? (req, res, next) => {
+  // Development bypass - create mock user
+  req.user = { id: 'dev-user-123', email: 'dev@test.com' };
+  next();
+} : verifySupabaseAuth, async (req, res) => {
+  try {
+    const { url } = req.body;
+    
+    if (!url) {
+      return res.status(400).json({
+        success: false,
+        error: 'URL is required'
+      });
+    }
+
+    console.log('StubHub API extraction request:', { url, userId: req.user?.id });
+
+    // Extract event data using StubHub API
+    const extractedData = await stubhubClient.extractFromUrl(url);
+    
+    if (!extractedData) {
+      return res.status(404).json({
+        success: false,
+        error: 'Could not extract event data from URL'
+      });
+    }
+
+    // Enhance with additional data if needed
+    const enhancedData = await enhanceExtractionData(extractedData, 'stubhub');
+
+    res.json({
+      success: true,
+      data: enhancedData,
+      source: 'stubhub_api',
+      extractedAt: new Date().toISOString()
+    });
+
+  } catch (error) {
+    console.error('StubHub extraction error:', error);
+    res.status(500).json({
+      success: false,
+      error: error.message || 'Internal server error'
+    });
+  }
+});
+
+/**
  * GET /api/extraction/status
  * Get status of API clients and extraction capabilities
  */
@@ -123,6 +175,7 @@ router.get('/status', async (req, res) => {
   try {
     const seatgeekStatus = seatgeekClient.getStatus();
     const ticketmasterStatus = ticketmasterClient.getStatus();
+    const stubhubStatus = stubhubClient.getStatus();
 
     res.json({
       success: true,
@@ -134,6 +187,10 @@ router.get('/status', async (req, res) => {
         ticketmaster: {
           ...ticketmasterStatus,
           name: 'Ticketmaster Discovery API'
+        },
+        stubhub: {
+          ...stubhubStatus,
+          name: 'StubHub Catalog API'
         }
       },
       server: {
@@ -169,6 +226,10 @@ router.get('/test', process.env.NODE_ENV === 'development' ? (req, res, next) =>
       ticketmaster: {
         configured: ticketmasterClient.getStatus().configured,
         canMakeRequest: ticketmasterClient.canMakeRequest()
+      },
+      stubhub: {
+        configured: stubhubClient.getStatus().configured,
+        canMakeRequest: stubhubClient.canMakeRequest()
       }
     };
 

@@ -124,15 +124,25 @@ router.post('/quick-insight', verifySupabaseAuth, async (req, res) => {
   try {
     const { eventData } = req.body;
     
-    if (!eventData || !eventData.base_price || !eventData.total_price) {
+    // Handle both field name formats: base_price/original_price
+    const basePrice = eventData.base_price || eventData.original_price;
+    const totalPrice = eventData.total_price;
+    
+    if (!eventData || !basePrice || !totalPrice) {
       return res.status(400).json({
         success: false,
-        error: 'Valid event data with pricing is required'
+        error: 'Valid event data with pricing is required',
+        received: {
+          hasEventData: !!eventData,
+          hasBasePrice: !!(eventData.base_price || eventData.original_price),
+          hasTotalPrice: !!eventData.total_price,
+          fields: eventData ? Object.keys(eventData) : []
+        }
       });
     }
 
     // Calculate fee percentage
-    const feePercentage = ((eventData.total_price - eventData.base_price) / eventData.base_price) * 100;
+    const feePercentage = ((totalPrice - basePrice) / basePrice) * 100;
     
     // Generate quick insight
     let badge = "Medium";

@@ -13,7 +13,7 @@ import { ExtractionStrategy } from './ExtractionStrategy.js';
 export class PatternTicketStrategy extends ExtractionStrategy {
   constructor() {
     super('PatternTicketStrategy', 70); // Higher priority than DOM strategies
-    this.supportedPlatforms = ['SeatGeek', 'Ticketmaster', 'StubHub'];
+    this.supportedPlatforms = ['SeatGeek', 'Ticketmaster', 'StubHub', 'VividSeats'];
     this.log('Initialized for URL pattern extraction');
   }
 
@@ -60,6 +60,8 @@ export class PatternTicketStrategy extends ExtractionStrategy {
         extractedData = this.extractTicketmasterPattern(url, urlParams);
       } else if (hostname.includes('stubhub.com')) {
         extractedData = this.extractStubHubPattern(url, urlParams);
+      } else if (hostname.includes('vividseats.com')) {
+        extractedData = this.extractVividSeatsPattern(url, urlParams);
       }
 
       if (!extractedData) {
@@ -107,6 +109,12 @@ export class PatternTicketStrategy extends ExtractionStrategy {
       return url.includes('/event/') || 
              url.includes('/performer/') || 
              url.includes('/venue/');
+    }
+
+    // Vivid Seats patterns
+    if (hostname.includes('vividseats.com')) {
+      return url.includes('/production/') || 
+             url.includes('/checkout');
     }
 
     return false;
@@ -331,6 +339,125 @@ export class PatternTicketStrategy extends ExtractionStrategy {
     }
 
     return Object.keys(data).length > 3 ? data : null;
+  }
+
+  /**
+   * Extract data from Vivid Seats URL patterns
+   * @param {string} url - Full URL
+   * @param {URLSearchParams} urlParams - URL parameters
+   * @returns {Object|null} Extracted data or null
+   */
+  extractVividSeatsPattern(url, urlParams) {
+    this.log('Extracting Vivid Seats pattern');
+
+    const data = {
+      sourcePlatform: 'VividSeats',
+      eventUrl: url,
+      extractedAt: new Date().toISOString()
+    };
+
+    // Extract production ID from URL
+    const productionIdMatch = url.match(/\/production\/(\d+)/);
+    if (productionIdMatch) {
+      data.eventId = productionIdMatch[1];
+      this.log('Found Vivid Seats production ID:', data.eventId);
+    }
+
+    // Extract event title from URL path
+    // Pattern: /kali-uchis-tickets-palm-desert-acrisure-arena-8-23-2025--concerts-pop/production/5753776
+    const eventPathMatch = url.match(/\/([^\/]+)\/production\//);
+    if (eventPathMatch) {
+      const eventSlug = eventPathMatch[1];
+      // Convert URL slug to readable title
+      data.eventTitle = this.urlDecodeAndFormat(eventSlug)
+        .replace(/-tickets-/gi, ' - ')
+        .replace(/--\w+/gi, '') // Remove category suffixes like --concerts-pop
+        .replace(/-/g, ' ')
+        .replace(/\b\w/g, l => l.toUpperCase()); // Title case
+      this.log('Extracted Vivid Seats event title:', data.eventTitle);
+    }
+
+    // Extract venue and location from event title
+    if (data.eventTitle) {
+      // Pattern: "Event Name - Location - Venue"
+      const titleParts = data.eventTitle.split(' - ');
+      if (titleParts.length >= 3) {
+        data.eventTitle = titleParts[0].trim();
+        data.venue = titleParts.slice(1).join(' - ').trim();
+        this.log('Parsed Vivid Seats venue:', data.venue);
+      }
+    }
+
+    // Extract URL parameters (if any pricing info is available)
+    if (urlParams.has('ticketId')) {
+      data.ticketId = urlParams.get('ticketId');
+    }
+
+    if (urlParams.has('quantity')) {
+      data.ticketQuantity = parseInt(urlParams.get('quantity')) || 1;
+    }
+
+    // Handle checkout page specifics
+    if (url.includes('/checkout')) {
+      this.log('Processing Vivid Seats checkout page');
+      this.extractVividSeatsCheckoutData(data, urlParams);
+    }
+
+    return Object.keys(data).length > 3 ? data : null;
+  }
+
+  /**
+   * Extract additional data from Vivid Seats checkout page
+   * @param {Object} data - Data object to enhance
+   * @param {URLSearchParams} urlParams - URL parameters
+   */
+  extractVividSeatsCheckoutData(data, urlParams) {
+    try {
+      // Extract from URL parameters
+      if (urlParams.has('productionId')) {
+        data.eventId = urlParams.get('productionId');
+      }
+
+      if (urlParams.has('ticketId')) {
+        data.ticketId = urlParams.get('ticketId');
+      }
+
+      if (urlParams.has('quantity')) {
+        data.ticketQuantity = parseInt(urlParams.get('quantity')) || 1;
+      }
+
+      // Extract pricing from checkout page DOM
+      const pageText = document.body.innerText;
+      
+      // Look for total price patterns
+      // Pattern: "$168.28 each (fees included)"
+      const totalMatch = pageText.match(/\$(\d+(?:\.\d{2})?)\s+each\s*\(fees\s+included\)/i);
+      if (totalMatch) {
+        const totalPricePerTicket = parseFloat(totalMatch[1]);
+        data.totalPrice = totalPricePerTicket * (data.ticketQuantity || 1);
+        this.log('Found Vivid Seats total price:', data.totalPrice);
+      }
+
+      // Extract event info from checkout page
+      const eventTitleElement = document.querySelector('h1, .event-title, [class*="event"]');
+      if (eventTitleElement && !data.eventTitle) {
+        data.eventTitle = eventTitleElement.textContent.trim();
+        this.log('Found event title from checkout:', data.eventTitle);
+      }
+
+      const venueElement = document.querySelector('.venue, [class*="venue"]');
+      if (venueElement && !data.venue) {
+        data.venue = venueElement.textContent.trim();
+        this.log('Found venue from checkout:', data.venue);
+      }
+
+      // Note: Base price will need to be calculated using the VividSeatsStrategy
+      // since checkout page typically only shows total with fees included
+      data.requiresBasePrice = true;
+
+    } catch (error) {
+      this.logError('Error extracting Vivid Seats checkout data', error);
+    }
   }
 
   /**
@@ -1071,4 +1198,6 @@ export class PatternTicketStrategy extends ExtractionStrategy {
     
     return 0;
   }
+
+
 } 

@@ -33,14 +33,16 @@ const corsOptions = {
     
     // Allow specific web origins
     const allowedOrigins = [
-    'https://seatgeek.com',
-    'https://www.seatgeek.com',
-    'https://ticketmaster.com',
-    'https://www.ticketmaster.com',
-    'https://checkout.ticketmaster.com',
-    'https://stubhub.com',
-    'https://www.stubhub.com',
-    'https://checkout.stubhub.com',
+      'https://seatgeek.com',
+      'https://www.seatgeek.com',
+      'https://ticketmaster.com',
+      'https://www.ticketmaster.com',
+      'https://checkout.ticketmaster.com',
+      'https://vividseats.com',
+      'https://www.vividseats.com',
+      'https://stubhub.com',
+      'https://www.stubhub.com',
+      'https://checkout.stubhub.com',
       'http://localhost:3000',
       'http://127.0.0.1:3000'
     ];

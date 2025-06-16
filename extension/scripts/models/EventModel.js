@@ -55,13 +55,20 @@ export class EventModel {
     console.log('[EventModel] Price validation:', { 
       originalPrice: price, 
       numericPrice: numericPrice,
-      willConvertToCents: numericPrice < 10000
+      isLikelyAlreadyCents: numericPrice > 500 && numericPrice % 1 === 0,
+      willConvertToCents: numericPrice < 500
     });
     
-    // Assume all extracted prices are in dollars and convert to cents
-    // Only exception: if price is already a very large number (>10000), assume it's already in cents
-    if (numericPrice < 10000) {
+    // IMPROVED LOGIC: Better detection of dollars vs cents
+    // If it's a whole number > 500, it's likely already in cents (e.g., 6900, 8428)
+    // If it's < 500 or has decimals, it's likely dollars (e.g., 69, 84.28)
+    if (numericPrice < 500 || numericPrice % 1 !== 0) {
+      // Likely dollars - convert to cents
       numericPrice = Math.round(numericPrice * 100);
+      console.log('[EventModel] Converted dollars to cents:', numericPrice);
+    } else {
+      // Likely already cents - keep as is
+      console.log('[EventModel] Price appears to already be in cents:', numericPrice);
     }
     
     console.log('[EventModel] Final price in cents:', numericPrice);

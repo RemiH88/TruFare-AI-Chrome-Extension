@@ -53,18 +53,26 @@ router.post('/', process.env.NODE_ENV === 'development' ? (req, res, next) => {
     } = req.body;
 
     // Validate required fields
-    if (!source_platform || !original_price || !total_price) {
+    if (!source_platform || total_price === undefined || total_price === null) {
       return res.status(400).json({
         success: false,
-        message: 'Missing required fields: source_platform, original_price, total_price'
+        message: 'Missing required fields: source_platform, total_price'
+      });
+    }
+    
+    // Allow original_price to be 0 (for cases where only total price is available)
+    if (original_price === undefined || original_price === null) {
+      return res.status(400).json({
+        success: false,
+        message: 'Missing required field: original_price (use 0 if not available)'
       });
     }
 
     // Validate price data
-    if (original_price < 0 || total_price < 0 || total_price < original_price) {
+    if (original_price < 0 || total_price <= 0 || (original_price > 0 && total_price < original_price)) {
       return res.status(400).json({
         success: false,
-        message: 'Invalid price data: prices must be positive and total_price >= original_price'
+        message: 'Invalid price data: prices must be positive and total_price >= original_price (when original_price > 0)'
       });
     }
 

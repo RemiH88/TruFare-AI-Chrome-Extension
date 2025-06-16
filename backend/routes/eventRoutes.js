@@ -52,7 +52,7 @@ router.post('/', process.env.NODE_ENV === 'development' ? (req, res, next) => {
       extracted_at
     } = req.body;
 
-    // Validate required fields
+    // Validate required fields - allow original_price to be 0 for checkout-only scenarios
     if (!source_platform || total_price === undefined || total_price === null) {
       return res.status(400).json({
         success: false,
@@ -60,7 +60,7 @@ router.post('/', process.env.NODE_ENV === 'development' ? (req, res, next) => {
       });
     }
     
-    // Allow original_price to be 0 (for cases where only total price is available)
+    // Allow original_price to be 0 (for cases where only total price is available like Vivid Seats checkout)
     if (original_price === undefined || original_price === null) {
       return res.status(400).json({
         success: false,
@@ -68,7 +68,7 @@ router.post('/', process.env.NODE_ENV === 'development' ? (req, res, next) => {
       });
     }
 
-    // Validate price data
+    // Validate price data - allow original_price = 0 for checkout-only scenarios
     if (original_price < 0 || total_price <= 0 || (original_price > 0 && total_price < original_price)) {
       return res.status(400).json({
         success: false,

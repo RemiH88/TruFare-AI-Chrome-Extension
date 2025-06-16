@@ -124,22 +124,42 @@ function sendExtractionResult(extractedData) {
     } else {
       // Fallback: manually create backend format if methods are lost
       console.log('[ContentScript] Methods lost through messaging, creating backend format manually');
+      
+      // FIXED: Proper fee calculation for checkout-only scenarios
+      const totalPrice = extractedData.totalPrice || 0;
+      const basePrice = extractedData.basePrice || 0;
+      const feeAmount = totalPrice - basePrice;
+      
+      // For checkout-only scenarios (basePrice = 0), we can't calculate percentage
+      // But we can still track the total amount paid
+      let feePercentage = 0;
+      let feeCategory = 'Unknown';
+      
+      if (basePrice > 0) {
+        // Normal case: we have both base and total price
+        feePercentage = Math.round((feeAmount / basePrice) * 10000) / 100;
+        if (feePercentage < 15) feeCategory = 'Low';
+        else if (feePercentage <= 25) feeCategory = 'Medium';
+        else feeCategory = 'High';
+      } else if (totalPrice > 0) {
+        // Checkout-only case: estimate fees as reasonable percentage
+        // For VividSeats, typical fees are 15-25%, so we'll mark as 'Medium' 
+        feeCategory = 'Medium';
+        // Don't set a fake percentage - leave as 0 to indicate unknown
+        feePercentage = 0;
+      }
+      
       backendData = {
         event_title: extractedData.eventTitle || '',
         venue: extractedData.venue || '',
         event_date: extractedData.eventDate || '',
         event_url: extractedData.eventUrl || window.location.href,
         source_platform: extractedData.sourcePlatform || '',
-        original_price: extractedData.basePrice || 0,
-        total_price: extractedData.totalPrice || 0,
-        fee_amount: (extractedData.totalPrice || 0) - (extractedData.basePrice || 0),
-        fee_percentage: extractedData.basePrice > 0 ? Math.round(((extractedData.totalPrice - extractedData.basePrice) / extractedData.basePrice) * 10000) / 100 : 0,
-        fee_category: (() => {
-          const feePercentage = extractedData.basePrice > 0 ? ((extractedData.totalPrice - extractedData.basePrice) / extractedData.basePrice) * 100 : 0;
-          if (feePercentage < 15) return 'Low';
-          if (feePercentage <= 25) return 'Medium';
-          return 'High';
-        })(),
+        original_price: basePrice, // Will be 0 for checkout-only
+        total_price: totalPrice,
+        fee_amount: feeAmount, // Total price minus base price (or total price if base = 0)
+        fee_percentage: feePercentage, // 0 for checkout-only scenarios
+        fee_category: feeCategory, // Estimated category for checkout-only
         section_name: extractedData.sectionName || '',
         row_number: extractedData.rowNumber || '',
         seat_numbers: extractedData.seatNumbers || '',

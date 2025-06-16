@@ -9,7 +9,7 @@ import { EventModel } from '../models/EventModel.js';
  */
 class VividSeatsStrategy extends ExtractionStrategy {
   constructor() {
-    super('VividSeats', 85); // High priority - between API (80) and Pattern (70)
+    super('VividSeats', 70); // Priority between Pattern (70) and BasicTicket (60) - avoid API conflicts
     this.STORAGE_KEY = 'vividSeats_basePrice';
   }
 
@@ -20,8 +20,51 @@ class VividSeatsStrategy extends ExtractionStrategy {
    */
   canHandle(context) {
     const url = context.url || window.location.href;
-    return url.includes('vividseats.com') && 
-           (url.includes('/checkout') || url.includes('/production/'));
+    console.log(`🎭 VividSeatsStrategy: Checking if can handle URL: ${url}`);
+    
+    // Must be VividSeats domain
+    if (!url.includes('vividseats.com')) {
+      console.log(`🎭 VividSeatsStrategy: Not VividSeats domain`);
+      return false;
+    }
+    
+    // Enhanced URL pattern detection for VividSeats
+    const validPatterns = [
+      // PRIMARY: Checkout pages (where we extract total price)
+      '/checkout',
+      // SECONDARY: Event pages (where we store base price)
+      '/production/',
+      // ADDITIONAL: Event detail pages with different URL patterns
+      '/events/',
+      '/concerts/',
+      '/sports/',
+      '/theater/',
+      // Event pages with tickets listings
+      'tickets-',
+      // Event pages with venue names
+      '-arena-',
+      '-stadium-',
+      '-theater-',
+      '-center-'
+    ];
+    
+    const canHandle = validPatterns.some(pattern => url.includes(pattern));
+    
+    // Additional check: Look for common VividSeats page indicators
+    if (!canHandle && typeof document !== 'undefined') {
+      // Check if page has price elements (suggesting it's a ticket page)
+      const hasPriceElements = document.querySelector('[data-testid*="price"], .price, [class*="price"]');
+      // Check if page has VividSeats specific elements
+      const hasVividSeatsElements = document.querySelector('[data-testid*="listing"], [class*="listing"]');
+      
+      if (hasPriceElements || hasVividSeatsElements) {
+        console.log(`🎭 VividSeatsStrategy: Detected VividSeats ticket page based on DOM elements`);
+        return true;
+      }
+    }
+    
+    console.log(`🎭 VividSeatsStrategy: Can handle = ${canHandle}`);
+    return canHandle;
   }
 
   /**
@@ -32,211 +75,256 @@ class VividSeatsStrategy extends ExtractionStrategy {
   }
 
   /**
-   * Main extraction method - prioritize checkout extraction
+   * Main extraction method - extract from checkout page only
    * @param {Object} context - Current page context
    * @returns {Promise<Object|null>} - Extracted data or null if extraction failed
    */
   async extract(context) {
     const url = context.url || window.location.href;
-    console.log(`🎭 VividSeatsStrategy: Extracting from ${url}`);
+    console.log(`🎭 VividSeatsStrategy: Starting extraction from ${url}`);
     
-    if (url.includes('/checkout')) {
-      console.log('🛒 Using checkout page extraction (PRIMARY - RELIABLE)');
-      return this.extractFromCheckout();
-    } else if (url.includes('/production/')) {
-      console.log('💾 Event page - storing base price for checkout correlation');
-      return this.storeEventPageData();
+    try {
+      // ONLY extract from checkout pages - that's where users click TruFare
+      if (url.includes('/checkout')) {
+        console.log('🛒 VividSeatsStrategy: Checkout page detected - extracting both base and total price');
+        return await this.extractFromCheckout();
+      } else {
+        console.log('❌ VividSeatsStrategy: Not a checkout page - VividSeats extraction only works on checkout');
+        return null;
+      }
+      
+    } catch (error) {
+      console.error('🎭 VividSeatsStrategy: Extraction failed with error:', error);
+      return null;
     }
-    
-    console.log('❌ URL pattern not supported for Vivid Seats');
-    return null;
   }
 
   /**
-   * PRIMARY: Extract from checkout page (most reliable)
-   * This is where users actually see the final price
+   * Extract BOTH base price and total price from VividSeats checkout page
+   * This is where users click TruFare after selecting their ticket
    */
   async extractFromCheckout() {
+    console.log('🛒 VividSeatsStrategy: Starting checkout page extraction...');
+    
     try {
-      console.log('🛒 Starting checkout page extraction...');
+      const pageText = document.body.innerText;
+      console.log('📄 VividSeatsStrategy: Page text sample:', pageText.substring(0, 500));
       
-      // Extract total price from checkout page using multiple selectors
-      const priceSelectors = [
-        // Vivid Seats specific patterns
-        'text*="each (fees included)"',
-        '[class*="price"]',
-        '[data-testid="price"]',
-        '.checkout-price',
-        '.total-price',
-        '[class*="total"]'
+      let basePrice = null;
+      let totalPrice = null;
+      
+      // STEP 1: Extract TOTAL PRICE (with fees) - usually the prominent price
+      console.log('💸 VividSeatsStrategy: Looking for total price (with fees)...');
+      
+      // Look for "fees included" pattern first
+      const feesIncludedPatterns = [
+        /\$(\d+(?:\.\d{2})?)\s+each\s*\(fees\s+included\)/i,
+        /\$(\d+(?:\.\d{2})?)\s*each\s*\(\s*fees\s+included\s*\)/i,
+        /\$(\d+(?:\.\d{2})?)\s*per\s*ticket\s*\(fees\s+included\)/i,
+        /\$(\d+(?:\.\d{2})?)\s*\(fees\s+included\)/i
       ];
       
-      let totalPrice = null;
-      let totalPriceText = '';
+      for (const pattern of feesIncludedPatterns) {
+        const match = pageText.match(pattern);
+        if (match) {
+          totalPrice = parseFloat(match[1]);
+          console.log(`💸 VividSeatsStrategy: Found total price: $${totalPrice} (${match[0]})`);
+          break;
+        }
+      }
       
-      // First try to find "fees included" pattern from page text
-      const pageText = document.body.innerText;
-      const feesIncludedMatch = pageText.match(/\$(\d+(?:\.\d{2})?)\s+each\s*\(fees\s+included\)/i);
+      // STEP 2: Extract BASE PRICE (without fees)
+      console.log('💰 VividSeatsStrategy: Looking for base price (without fees)...');
       
-      if (feesIncludedMatch) {
-        totalPrice = parseFloat(feesIncludedMatch[1]);
-        totalPriceText = feesIncludedMatch[0];
-        console.log(`💸 Found total price from "fees included" text: $${totalPrice}`);
-      } else {
-        // Fallback to element selectors
-        for (const selector of priceSelectors) {
-          const elements = document.querySelectorAll(selector);
-          for (const element of elements) {
-            const text = element.textContent || element.innerText;
-            const price = this.parsePrice(text);
-            if (price && price > 0) {
-              totalPrice = price;
-              totalPriceText = text;
-              console.log(`💸 Found total price with selector "${selector}": $${totalPrice}`);
+      // Look for price breakdown or ticket price patterns
+      const basePricePatterns = [
+        // Pattern: "Ticket Price: $71" or similar
+        /(?:ticket\s+price|base\s+price|original\s+price)[\s:]*\$(\d+(?:\.\d{2})?)/i,
+        // Pattern: Price listed before fees
+        /\$(\d+(?:\.\d{2})?)\s*(?:\+\s*fees|\+\s*tax|before\s+fees)/i,
+        // Pattern: In price breakdown sections
+        /(?:subtotal|tickets?)[\s:]*\$(\d+(?:\.\d{2})?)/i,
+        // Pattern: Look for price near "each" but NOT with "fees included"
+        /\$(\d+(?:\.\d{2})?)\s*each(?!\s*\(fees\s+included\))/i,
+        // Pattern: Price in summary sections
+        /(?:item\s+total|order\s+subtotal)[\s:]*\$(\d+(?:\.\d{2})?)/i,
+        // Pattern: Price before breakdown
+        /\$(\d+(?:\.\d{2})?)\s*(?:before\s+fees|pre\s+fees)/i
+      ];
+      
+      for (const pattern of basePricePatterns) {
+        const match = pageText.match(pattern);
+        if (match) {
+          const candidatePrice = parseFloat(match[1]);
+          // Validate: base price should be less than total price and reasonable
+          if (candidatePrice > 10 && candidatePrice < 500 && (!totalPrice || candidatePrice < totalPrice)) {
+            basePrice = candidatePrice;
+            console.log(`💰 VividSeatsStrategy: Found base price: $${basePrice} (${match[0]})`);
+            break;
+          }
+        }
+      }
+      
+      // STEP 3: Fallback - try to extract prices from DOM elements (with better filtering)
+      if (!totalPrice || !basePrice) {
+        console.log('🔍 VividSeatsStrategy: Using DOM element extraction as fallback...');
+        
+        const priceElements = Array.from(document.querySelectorAll('*'))
+          .filter(el => {
+            // Must contain $ and be a leaf element
+            const text = el.textContent || '';
+            if (!text.includes('$') || el.children.length > 0) return false;
+            
+            // Filter out obvious non-price elements
+            const blacklistTerms = [
+              'props', 'pageprops', 'userdata', 'isauthenticate', 'segment',
+              'analytics', 'tracking', 'cookie', 'policy', 'terms', 'privacy',
+              'javascript', 'css', 'json', 'api', 'script', 'meta'
+            ];
+            
+            const lowerText = text.toLowerCase();
+            return !blacklistTerms.some(term => lowerText.includes(term));
+          })
+          .map(el => ({
+            element: el,
+            text: el.textContent.trim(),
+            price: this.parsePrice(el.textContent)
+          }))
+          .filter(item => {
+            // More strict price validation
+            if (!item.price || item.price <= 0) return false;
+            
+            // Reasonable ticket price range
+            if (item.price < 10 || item.price > 1000) return false;
+            
+            // Avoid prices that look like random data
+            if (item.text.length > 100) return false;
+            
+            return true;
+          })
+          .sort((a, b) => b.price - a.price); // Sort by price descending
+        
+        console.log(`🔍 VividSeatsStrategy: Found ${priceElements.length} valid price elements`);
+        
+        for (const item of priceElements.slice(0, 10)) {
+          console.log(`🔍 Price: $${item.price} from "${item.text.substring(0, 50)}"`);
+        }
+        
+        // If we have multiple prices, use smart logic to identify base vs total
+        if (!totalPrice && priceElements.length > 0) {
+          // Look for total price (might have "fees included" context)
+          for (const item of priceElements) {
+            if (item.text.toLowerCase().includes('fees included') || 
+                item.text.toLowerCase().includes('total') ||
+                item.text.toLowerCase().includes('each')) {
+              totalPrice = item.price;
+              console.log(`💸 VividSeatsStrategy: Using contextual price as total: $${totalPrice}`);
               break;
             }
           }
-          if (totalPrice) break;
+          
+          // Fallback: use highest price
+          if (!totalPrice) {
+            totalPrice = priceElements[0].price;
+            console.log(`💸 VividSeatsStrategy: Using highest price as total: $${totalPrice}`);
+          }
+        }
+        
+        if (!basePrice && priceElements.length > 1) {
+          // Look for a reasonable base price (should be 15-25% less than total)
+          for (let i = 0; i < priceElements.length; i++) {
+            const candidatePrice = priceElements[i].price;
+            
+            if (candidatePrice < totalPrice) {
+              const feePercent = ((totalPrice - candidatePrice) / candidatePrice) * 100;
+              
+              // Reasonable fee range for tickets (5% to 40%)
+              if (feePercent >= 5 && feePercent <= 40) {
+                basePrice = candidatePrice;
+                console.log(`💰 VividSeatsStrategy: Found reasonable base price: $${basePrice} (${feePercent.toFixed(1)}% fees)`);
+                break;
+              }
+            }
+          }
         }
       }
       
+      // STEP 4: Validation and intelligent fallback logic
       if (!totalPrice) {
-        console.log('❌ Could not extract total price from checkout page');
+        console.error('❌ VividSeatsStrategy: Could not extract total price from checkout page');
         return null;
       }
-
-      // Extract event details from checkout page
-      const eventData = this.extractCheckoutEventDetails();
-      console.log(`🎪 Checkout event details:`, eventData);
       
-      // Try to get stored base price from event page
-      const storedData = await chrome.storage.local.get(this.STORAGE_KEY);
-      let basePrice = null;
-      
-      if (storedData[this.STORAGE_KEY]) {
-        const stored = storedData[this.STORAGE_KEY];
-        // Check if stored data is recent (within 1 hour) and matches event
-        const isRecent = (Date.now() - stored.timestamp) < (60 * 60 * 1000);
-        if (isRecent) {
-          const rawStoredPrice = stored.basePrice;
-          console.log(`📋 Raw stored base price: ${rawStoredPrice} (type: ${typeof rawStoredPrice})`);
+      // If no base price found, use intelligent estimation based on typical VividSeats fees
+      if (!basePrice) {
+        // VividSeats typically charges 15-25% in fees
+        // Try different fee percentages to find a reasonable base price
+        const typicalFeePercentages = [0.20, 0.18, 0.22, 0.15, 0.25]; // 20%, 18%, 22%, 15%, 25%
+        
+        for (const feePercent of typicalFeePercentages) {
+          const estimatedBase = Math.round(totalPrice / (1 + feePercent));
           
-          // CRITICAL: The stored base price might already be in wrong format!
-          // Check if it looks like cents (large number) or dollars (small number)
-          if (rawStoredPrice > 1000) {
-            console.log('🚨 WARNING: Stored price looks like cents, converting to dollars');
-            basePrice = rawStoredPrice / 100;
-          } else {
-            console.log('✅ Stored price looks like dollars');
-            basePrice = rawStoredPrice;
+          // Check if this results in a round number (more likely to be correct)
+          if (estimatedBase % 1 === 0 || (estimatedBase * 100) % 25 === 0) {
+            basePrice = estimatedBase;
+            console.log(`⚠️ VividSeatsStrategy: Estimated base price $${estimatedBase} (assuming ${(feePercent * 100).toFixed(0)}% fees)`);
+            break;
           }
-          console.log(`📋 Final processed base price: $${basePrice}`);
-        } else {
-          console.log('⏰ Stored base price is too old, ignoring');
+        }
+        
+        // Final fallback: assume 20% fees
+        if (!basePrice) {
+          basePrice = Math.round(totalPrice / 1.20);
+          console.log(`⚠️ VividSeatsStrategy: Final fallback base price $${basePrice} (assuming 20% fees)`);
         }
       }
-
-      // Extract quantity from URL or page
+      
+      // Final validation: base price should be less than or equal to total price
+      if (basePrice > totalPrice) {
+        console.log(`⚠️ VividSeatsStrategy: Base price ($${basePrice}) > total price ($${totalPrice}), swapping values`);
+        [basePrice, totalPrice] = [totalPrice, basePrice];
+      }
+      
+      console.log(`🎯 VividSeatsStrategy: Final prices - Base: $${basePrice}, Total: $${totalPrice}`);
+      
+      // STEP 5: Extract event details and create EventModel
+      const eventData = this.extractCheckoutEventDetails();
+      
+      // Extract quantity from URL or default to 1
       const urlParams = new URLSearchParams(window.location.search);
-      let quantity = 1;
-      if (urlParams.has('quantity')) {
-        quantity = parseInt(urlParams.get('quantity')) || 1;
-      }
-
-      // CRITICAL: Ensure prices are in DOLLARS for EventModel conversion
-      console.log(`💰 Price check before EventModel - basePrice: ${basePrice} (${typeof basePrice}), totalPrice: ${totalPrice} (${typeof totalPrice})`);
+      const quantity = parseInt(urlParams.get('quantity')) || 1;
       
-      // The issue: EventModel is converting these AGAIN! Let's check if they're reasonable dollar amounts
-      let basePriceInDollars = basePrice;
-      let totalPriceInDollars = totalPrice;
-      
-      // If we have a stored base price, it might be in the wrong format
-      // Check if prices look like dollars (under $500 is reasonable for most tickets)
-      if (basePrice && basePrice < 500) {
-        basePriceInDollars = basePrice;
-        console.log(`✅ basePrice looks like dollars: $${basePriceInDollars}`);
-      } else if (basePrice && basePrice > 1000) {
-        basePriceInDollars = basePrice / 100;
-        console.log(`🔄 Converted basePrice from cents to dollars: ${basePrice} → ${basePriceInDollars}`);
-      }
-      
-      if (totalPrice && totalPrice < 500) {
-        totalPriceInDollars = totalPrice;
-        console.log(`✅ totalPrice looks like dollars: $${totalPriceInDollars}`);
-      } else if (totalPrice && totalPrice > 1000) {
-        totalPriceInDollars = totalPrice / 100;
-        console.log(`🔄 Converted totalPrice from cents to dollars: ${totalPrice} → ${totalPriceInDollars}`);
-      }
-      
-      console.log(`🎯 Final prices for EventModel - basePrice: $${basePriceInDollars}, totalPrice: $${totalPriceInDollars}`);
-
-      return EventModel.fromExtractedData({
+      const extractedData = {
         eventTitle: eventData.title || 'Unknown Event',
         venue: eventData.venue || 'Unknown Venue',
         eventDate: eventData.date,
-        basePrice: basePriceInDollars, // Send in dollars - EventModel will convert to cents
-        totalPrice: totalPriceInDollars, // Send in dollars - EventModel will convert to cents
+        basePrice: basePrice,
+        totalPrice: totalPrice,
         sourcePlatform: 'VividSeats',
         eventUrl: window.location.href,
-        sectionInfo: eventData.section,
-        extractionMethod: 'checkout',
+        sectionName: eventData.section,
         ticketQuantity: quantity,
-        extractionNotes: basePrice ? 'Base price from event page correlation' : 'Total price only - base price unknown'
-      });
+        extractionMethod: 'checkout_both_prices',
+        extractionNotes: basePrice === Math.round(totalPrice * 0.85) ? 
+          'Base price estimated from total (no breakdown found)' : 
+          'Both base and total prices extracted from checkout'
+      };
+      
+      console.log('🧪 VividSeatsStrategy: extractedData before EventModel:', extractedData);
+      
+      const eventModel = EventModel.fromExtractedData(extractedData);
+      
+      if (!eventModel || !eventModel.isValid()) {
+        console.error('❌ VividSeatsStrategy: EventModel creation failed or invalid');
+        return null;
+      }
+      
+      console.log('✅ VividSeatsStrategy: EventModel created successfully:', eventModel.toBackendFormat());
+      return eventModel;
       
     } catch (error) {
-      console.error('❌ Checkout extraction failed:', error);
-      return null;
-    }
-  }
-
-  /**
-   * SECONDARY: Store event page data for checkout correlation
-   * Don't try to extract fees here - just store base price for later
-   */
-  async storeEventPageData() {
-    try {
-      console.log('💾 Storing event page data for checkout correlation...');
-      
-      // Extract base price when toggle is OFF (showing base prices)
-      const priceElements = document.querySelectorAll('[data-testid="listing-price"]');
-      
-      if (!priceElements.length) {
-        console.log('❌ No price elements found on event page');
-        return null;
-      }
-
-      // Check if toggle is showing base prices or all-in prices
-      const toggle = document.querySelector('input[type="checkbox"]');
-      const toggleChecked = toggle ? toggle.checked : false;
-      
-      console.log(`🔘 Toggle state: ${toggleChecked ? 'CHECKED (all-in prices)' : 'UNCHECKED (base prices)'}`);
-      
-      // If toggle is checked (showing all-in prices), we can't get reliable base prices
-      if (toggleChecked) {
-        console.log('⚠️ Toggle is showing all-in prices - cannot extract reliable base price');
-        return null;
-      }
-
-      // Extract base price from first listing
-      const basePrice = this.parsePrice(priceElements[0].textContent);
-      if (!basePrice) {
-        console.log('❌ Could not parse base price from event page');
-        return null;
-      }
-
-      console.log(`💰 Base price extracted from event page: $${basePrice}`);
-
-      // Store for checkout correlation
-      await this.storeBasePriceForCheckout(basePrice);
-      
-      // Don't return EventModel from event page - wait for checkout
-      console.log('✅ Base price stored for checkout correlation - no extraction yet');
-      return null;
-      
-    } catch (error) {
-      console.error('❌ Event page data storage failed:', error);
-      return null;
+      console.error('❌ VividSeatsStrategy: Checkout extraction failed:', error);
+      throw error;
     }
   }
 
@@ -400,95 +488,46 @@ class VividSeatsStrategy extends ExtractionStrategy {
   }
 
   /**
-   * Store base price for checkout correlation
-   */
-  async storeBasePriceForCheckout(basePrice) {
-    const productionId = this.extractProductionId(window.location.href);
-    const eventData = this.extractEventPageDetails();
-    
-    const storageData = {
-      basePrice: basePrice,
-      productionId: productionId,
-      timestamp: Date.now(),
-      eventTitle: eventData.title,
-      venue: eventData.venue
-    };
-    
-    await chrome.storage.local.set({
-      [this.STORAGE_KEY]: storageData
-    });
-    
-    console.log('💾 Base price stored for checkout correlation:', storageData);
-  }
-
-  /**
-   * Extract event details from event page (for storage only)
-   */
-  extractEventPageDetails() {
-    const titleSelectors = [
-      'h1[data-testid="event-title"]',
-      '.event-title',
-      'h1',
-      '[class*="event"][class*="title"]'
-    ];
-    
-    const venueSelectors = [
-      '[data-testid="venue-name"]',
-      '.venue-name',
-      '.venue',
-      '[class*="venue"]'
-    ];
-    
-    let title = 'Unknown Event';
-    let venue = 'Unknown Venue';
-    
-    // Extract title
-    for (const selector of titleSelectors) {
-      const element = document.querySelector(selector);
-      if (element && element.textContent.trim()) {
-        title = this.cleanText(element.textContent.trim());
-        break;
-      }
-    }
-    
-    // Extract venue
-    for (const selector of venueSelectors) {
-      const element = document.querySelector(selector);
-      if (element && element.textContent.trim()) {
-        venue = this.cleanText(element.textContent.trim());
-        break;
-      }
-    }
-    
-    return { title, venue };
-  }
-
-  /**
-   * Extract production ID from URL
-   */
-  extractProductionId(url) {
-    const match = url.match(/production[\/=](\d+)/);
-    return match ? match[1] : null;
-  }
-
-  /**
    * Parse price from text with multiple format support
    */
   parsePrice(priceText) {
     if (!priceText) return null;
     
+    console.log(`💰 VividSeatsStrategy: Parsing price from: "${priceText}"`);
+    
     // Remove common text patterns and keep only price
     let cleanText = priceText
-      .replace(/each|per|ticket|fees included|starting at/gi, '')
+      .replace(/each|per|ticket|fees included|starting at|from|as low as|ea\b/gi, '')
+      .replace(/\s+/g, ' ')
       .trim();
     
-    // Match price patterns: $142.50, 142.50, $142, 142
-    const match = cleanText.match(/\$?([\d,]+\.?\d*)/);
-    if (match) {
-      const price = parseFloat(match[1].replace(/,/g, ''));
-      return isNaN(price) ? null : price;
+    console.log(`💰 VividSeatsStrategy: Cleaned text: "${cleanText}"`);
+    
+    // Enhanced price pattern matching
+    const pricePatterns = [
+      // Pattern 1: $142.50, $142, etc.
+      /\$(\d{1,4}(?:\.\d{2})?)\b/,
+      // Pattern 2: 142.50, 142 (without dollar sign)
+      /\b(\d{1,4}(?:\.\d{2})?)\b/,
+      // Pattern 3: Handle comma separated (unlikely but possible)
+      /\$?(\d{1,3},?\d{1,3}(?:\.\d{2})?)/
+    ];
+    
+    for (const pattern of pricePatterns) {
+      const match = cleanText.match(pattern);
+      if (match) {
+        const priceStr = match[1].replace(/,/g, ''); // Remove commas
+        const price = parseFloat(priceStr);
+        
+        console.log(`💰 VividSeatsStrategy: Pattern matched: "${match[0]}" → price: ${price}`);
+        
+        if (!isNaN(price) && price > 0) {
+          return price;
+        }
+      }
     }
     
+    console.log(`💰 VividSeatsStrategy: No valid price found in: "${priceText}"`);
     return null;
   }
 

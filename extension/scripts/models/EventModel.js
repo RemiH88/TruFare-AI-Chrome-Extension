@@ -131,7 +131,7 @@ export class EventModel {
   isValid() {
     return (
       this.sourcePlatform.length > 0 &&
-      this.basePrice > 0 &&
+      this.basePrice >= 0 && // Allow 0 for checkout-only scenarios
       this.totalPrice > 0 &&
       this.totalPrice >= this.basePrice
     );

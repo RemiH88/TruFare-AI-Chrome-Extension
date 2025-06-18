@@ -42,6 +42,7 @@ router.post('/', process.env.NODE_ENV === 'development' ? (req, res, next) => {
       source_platform,
       original_price,
       total_price,
+      tax_amount, // NEW: tax amount in cents
       fee_amount,
       fee_percentage,
       fee_category,
@@ -137,6 +138,7 @@ router.post('/', process.env.NODE_ENV === 'development' ? (req, res, next) => {
       ticket_url: event_url || null,
       original_price: original_price ? parseInt(original_price) : null,
       total_price: total_price ? parseInt(total_price) : null,
+      tax_amount: tax_amount ? parseInt(tax_amount) : 0, // NEW: tax amount in cents
       created_at: new Date().toISOString()
     };
 

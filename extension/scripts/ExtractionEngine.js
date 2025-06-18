@@ -17,6 +17,7 @@ import { BasicTicketStrategy } from './strategies/BasicTicketStrategy.js';
 import { PatternTicketStrategy } from './strategies/PatternTicketStrategy.js';
 import { SeatGeekApiStrategy } from './strategies/SeatGeekApiStrategy.js';
 import { TicketmasterApiStrategy } from './strategies/TicketmasterApiStrategy.js';
+import { TicketmasterCheckoutStrategy } from './strategies/TicketmasterCheckoutStrategy.js';
 import { StubHubApiStrategy } from './strategies/StubHubApiStrategy.js';
 import { SimpleDOMStrategy } from './strategies/SimpleDOMStrategy.js';
 import VividSeatsStrategy from './strategies/VividSeatsStrategy.js';
@@ -44,6 +45,7 @@ export class ExtractionEngine {
   initializeStrategies() {
     // Register strategies in priority order (highest priority first)
     this.registerStrategy(new VividSeatsStrategy()); // Priority: 85 - NEW: Revolutionary toggle extraction
+    this.registerStrategy(new TicketmasterCheckoutStrategy()); // Priority: 85 - NEW: Checkout-focused Ticketmaster extraction
     this.registerStrategy(new SeatGeekApiStrategy()); // Priority: 80
     this.registerStrategy(new TicketmasterApiStrategy()); // Priority: 80
     this.registerStrategy(new StubHubApiStrategy()); // Priority: 80

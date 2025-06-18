@@ -21,6 +21,7 @@ export class EventModel {
     // Pricing information (stored in cents to avoid floating point issues)
     this.basePrice = this.validatePrice(data.basePrice);
     this.totalPrice = this.validatePrice(data.totalPrice);
+    this.taxAmount = this.validatePrice(data.taxAmount || 0); // New: tax amount in cents
     
     // Additional fees breakdown (optional)
     this.fees = data.fees || [];
@@ -150,6 +151,7 @@ export class EventModel {
       source_platform: this.sourcePlatform,
       original_price: this.basePrice, // Backend expects original_price in cents
       total_price: this.totalPrice,   // Backend expects total_price in cents
+      tax_amount: this.taxAmount,     // New: tax amount in cents
       fee_amount: this.totalPrice - this.basePrice,
       fee_percentage: this.calculateFeePercentage(),
       fee_category: this.getFeeCategory(),
@@ -216,6 +218,7 @@ export class EventModel {
       sourcePlatform: extractedData.platform || extractedData.sourcePlatform,
       basePrice: extractedData.basePrice || extractedData.originalPrice,
       totalPrice: extractedData.totalPrice || extractedData.finalPrice,
+      taxAmount: extractedData.taxAmount || 0, // New: tax amount support
       sectionName: extractedData.section,
       rowNumber: extractedData.row,
       seatNumbers: extractedData.seats,

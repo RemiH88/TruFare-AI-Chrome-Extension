@@ -342,7 +342,7 @@ Keep it concise, helpful, and focused on actionable insights.`;
    * Build conversation prompt for Claude
    */
   buildConversationPrompt(userQuestion, userContext) {
-    const { userEvents, totalSavings, averageFeePercentage, platformStats } = userContext;
+    const { userEvents, totalFeesRevealed, averageFeePercentage, platformStats } = userContext;
     
     // Check if this is an acknowledgment or simple response
     const isSimpleResponse = this.isAcknowledgment(userQuestion.toLowerCase()) || 

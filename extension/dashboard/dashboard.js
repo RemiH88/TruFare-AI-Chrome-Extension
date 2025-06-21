@@ -16,6 +16,20 @@ let dashboardState = {
   lastUpdated: null
 };
 
+// Global dashboard refresh function accessible from anywhere
+window.refreshDashboard = function() {
+  console.log('[Dashboard] Triggering dashboard refresh...');
+  chrome.storage.local.get(TRUFARE_AUTH_STATUS_KEY, (result) => {
+    const authStatus = result[TRUFARE_AUTH_STATUS_KEY];
+    if (authStatus && authStatus.accessToken) {
+      // Trigger a custom event for dashboard refresh
+      window.dispatchEvent(new CustomEvent('refreshDashboard', { detail: authStatus.accessToken }));
+    } else {
+      console.error('[Dashboard] No access token available for refresh');
+    }
+  });
+};
+
 // ===== PHASE VIII: ASK TRU CONVERSATIONAL INTERFACE =====
 
 /**
@@ -588,29 +602,38 @@ document.addEventListener('DOMContentLoaded', () => {
       <div class="dashboard-content">
         <!-- Summary Stats -->
         <div class="summary-section">
-          <h2>📊 Your Savings Summary</h2>
+          <h2>💰 Fees Uncovered</h2>
           <div class="stats-grid">
             <div class="stat-card primary">
-              <div class="stat-value">${summary.totalSavingsFormatted}</div>
-              <div class="stat-label">Total Fees Tracked</div>
+              <div class="stat-value">${summary.totalFeesRevealedFormatted}</div>
+              <div class="stat-label">Hidden Fees Revealed</div>
             </div>
-            <div class="stat-card">
+            <div class="stat-card ${summary.totalEvents >= 30 ? 'warning' : ''}">
               <div class="stat-value">${summary.totalEvents}</div>
-              <div class="stat-label">Events Tracked</div>
+              <div class="stat-label">Events Tracked ${summary.totalEvents >= 30 ? '(Limit Reached!)' : `(${30 - summary.totalEvents} remaining)`}</div>
             </div>
             <div class="stat-card">
               <div class="stat-value">${summary.averageFeePercentageFormatted}</div>
               <div class="stat-label">Average Fee %</div>
             </div>
           </div>
+          ${summary.totalEvents >= 30 ? `
+            <div class="limit-warning">
+              ⚠️ You've reached the 30-event tracking limit. Please untrack some events to track new ones.
+            </div>
+          ` : ''}
         </div>
 
-        <!-- Recent Events -->
+        <!-- All Tracked Events -->
         <div class="events-section">
-          <h3>🎫 Recent Events</h3>
-          <div class="events-list">
-            ${events.length > 0 ? events.slice(0, 5).map(event => `
-              <div class="event-card">
+          <div class="events-header">
+            <h3>🎫 Your Tracked Events</h3>
+            <span class="events-counter">${events.length} ${events.length === 1 ? 'event' : 'events'}</span>
+          </div>
+          <div class="events-list-container">
+            <div class="events-list" id="events-list">
+              ${events.length > 0 ? events.map(event => `
+              <div class="event-card" data-event-id="${event.id}">
                 <div class="event-header">
                   <h4 class="event-title">${event.eventName || 'Event'}</h4>
                   <span class="fee-badge fee-${event.feeCategory.toLowerCase()}">${event.feeCategory}</span>
@@ -625,8 +648,12 @@ document.addEventListener('DOMContentLoaded', () => {
                   <span class="total-price">${event.totalPriceFormatted}</span>
                   <span class="fee-amount">(+${event.feeAmountFormatted} fees)</span>
                 </div>
+                <button class="untrack-action-btn" data-event-id="${event.id}" data-event-name="${event.eventName || 'Event'}" title="Remove this event from tracking">
+                  Untrack event
+                </button>
               </div>
             `).join('') : '<p class="no-events">No events tracked yet. Visit a ticketing site to get started!</p>'}
+            </div>
           </div>
         </div>
 
@@ -640,8 +667,8 @@ document.addEventListener('DOMContentLoaded', () => {
                   <div class="platform-name">${platform}</div>
                   <div class="platform-details">
                     <span>${stats.count} events</span>
-                    <span>${stats.totalSavingsFormatted} fees</span>
-                    <span>${stats.averageFeePercentage}% avg</span>
+                    <span>${stats.totalFeesRevealedFormatted} fees</span>
+                    <span>${stats.averageFeePercentageFormatted} avg</span>
                   </div>
                 </div>
               `).join('')}
@@ -683,6 +710,9 @@ document.addEventListener('DOMContentLoaded', () => {
     if (testNotificationBtn) {
       testNotificationBtn.onclick = handleTestNotification;
     }
+    
+    // Add elegant untrack functionality
+    setupUntrackEventHandlers();
   };
 
   // Initial load: Read auth status from chrome.storage.local
@@ -728,7 +758,240 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
+  // Listen for custom dashboard refresh events
+  window.addEventListener('refreshDashboard', (event) => {
+    console.log('[Dashboard] Received refresh event, reloading data...');
+    loadDashboardData(event.detail);
+  });
+
 });
+
+/**
+ * Setup elegant untrack event handlers
+ */
+function setupUntrackEventHandlers() {
+  // Apply inline styles to all untrack buttons as safety fallback
+  const untrackButtons = document.querySelectorAll('.untrack-action-btn');
+  untrackButtons.forEach(button => {
+    button.style.cssText = `
+      background: linear-gradient(135deg, #10b981, #059669) !important;
+      color: white !important;
+      border: none !important;
+      padding: 12px 20px !important;
+      border-radius: 8px !important;
+      font-size: 13px !important;
+      font-weight: 500 !important;
+      cursor: pointer !important;
+      transition: all 0.3s ease !important;
+      opacity: 1 !important;
+      transform: translateY(0) !important;
+      box-shadow: 0 2px 4px rgba(16, 185, 129, 0.2) !important;
+      width: 100% !important;
+      margin-top: 20px !important;
+      text-decoration: none !important;
+      outline: none !important;
+    `;
+  });
+
+  // Handle untrack action button clicks with duplicate prevention
+  document.addEventListener('click', (e) => {
+    if (e.target.classList.contains('untrack-action-btn')) {
+      e.preventDefault();
+      e.stopPropagation();
+      
+      // PREVENT DUPLICATE REQUESTS: Disable button immediately
+      if (e.target.disabled) {
+        console.log('Untrack button already disabled, ignoring click');
+        return;
+      }
+      
+      const eventId = e.target.getAttribute('data-event-id');
+      const eventName = e.target.getAttribute('data-event-name');
+      
+      console.log('Untrack action button clicked:', { eventId, eventName });
+      
+      if (eventId && eventName) {
+        // Disable button to prevent duplicate clicks
+        e.target.disabled = true;
+        e.target.style.opacity = '0.6';
+        e.target.textContent = 'Untracking...';
+        
+        handleUntrackEvent(eventId, eventName);
+      } else {
+        console.error('Missing event ID or name for untrack operation');
+      }
+    }
+  });
+}
+
+/**
+ * Safe modal removal with multiple fallbacks
+ */
+function safeRemoveModal(modal) {
+  try {
+    // Remove modal with multiple safety checks
+    if (modal && document.body.contains(modal)) {
+      document.body.removeChild(modal);
+      console.log('✅ Modal removed successfully');
+    } else if (modal) {
+      modal.remove(); // Alternative removal method
+      console.log('✅ Modal removed via remove() method');
+    }
+    
+    // Additional cleanup: remove any lingering modals by class
+    const allModals = document.querySelectorAll('.untrack-modal');
+    allModals.forEach(m => {
+      if (document.body.contains(m)) {
+        document.body.removeChild(m);
+      }
+    });
+    
+  } catch (error) {
+    console.log('Modal removal error (non-critical):', error);
+  }
+}
+
+/**
+ * Handle untrack event with elegant confirmation
+ */
+async function handleUntrackEvent(eventId, eventName) {
+  // Create elegant confirmation modal
+  const modal = createUntrackModal(eventName);
+  document.body.appendChild(modal);
+  
+  // Handle modal actions
+  modal.querySelector('.confirm-untrack').onclick = async () => {
+    try {
+      modal.querySelector('.modal-content').innerHTML = `
+        <div class="modal-loading">
+          <div class="loading-spinner"></div>
+          <p>Untracking event...</p>
+        </div>
+      `;
+      
+      await untrackEventAPI(eventId);
+      
+      // Success - remove modal and refresh dashboard
+      safeRemoveModal(modal);
+      
+      // Show success notification
+      showUntrackSuccessNotification(eventName);
+      
+      // Refresh dashboard data automatically
+      refreshDashboard();
+      
+    } catch (error) {
+      console.error('Error untracking event:', error);
+      
+      // Show error in modal
+      modal.querySelector('.modal-content').innerHTML = `
+        <div class="modal-error">
+          <h3>❌ Error</h3>
+          <p>Failed to untrack event. Please try again.</p>
+          <div class="modal-actions">
+            <button class="cancel-btn">Close</button>
+          </div>
+        </div>
+      `;
+      
+      modal.querySelector('.cancel-btn').onclick = () => {
+        safeRemoveModal(modal);
+      };
+    }
+  };
+  
+  modal.querySelector('.cancel-untrack').onclick = () => {
+    safeRemoveModal(modal);
+  };
+  
+  // Close on background click
+  modal.onclick = (e) => {
+    if (e.target === modal) {
+      safeRemoveModal(modal);
+    }
+  };
+}
+
+/**
+ * Create elegant untrack confirmation modal
+ */
+function createUntrackModal(eventName) {
+  const modal = document.createElement('div');
+  modal.className = 'untrack-modal';
+  modal.innerHTML = `
+    <div class="modal-content">
+      <h3>🗑️ Untrack Event</h3>
+      <p>Are you sure you want to stop tracking <strong>"${eventName}"</strong>?</p>
+      <p class="modal-subtitle">This will remove it from your fee transparency dashboard and cannot be undone.</p>
+      <div class="modal-actions">
+        <button class="cancel-untrack">Cancel</button>
+        <button class="confirm-untrack">Untrack Event</button>
+      </div>
+    </div>
+  `;
+  return modal;
+}
+
+/**
+ * API call to untrack event with enhanced error handling
+ */
+async function untrackEventAPI(eventId) {
+  const authStatus = await getAuthStatus();
+  
+  if (!authStatus || !authStatus.accessToken) {
+    throw new Error('Not authenticated');
+  }
+  
+  const response = await fetch(`http://localhost:3000/api/events/untrack/${eventId}`, {
+    method: 'DELETE',
+    headers: {
+      'Authorization': `Bearer ${authStatus.accessToken}`,
+      'Content-Type': 'application/json'
+    }
+  });
+  
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    
+    // ENHANCED: Treat 404 as success since event is already gone
+    if (response.status === 404) {
+      console.log('[Untrack] Event already untracked (404), treating as success');
+      return { 
+        success: true, 
+        message: 'Event was already untracked',
+        alreadyUntracked: true 
+      };
+    }
+    
+    throw new Error(errorData.message || 'Failed to untrack event');
+  }
+  
+  return await response.json();
+}
+
+/**
+ * Show elegant success notification for untrack
+ */
+function showUntrackSuccessNotification(eventName) {
+  const notification = document.createElement('div');
+  notification.className = 'untrack-success-notification';
+  notification.innerHTML = `
+    <div class="notification-content">
+      ✅ <strong>"${eventName}"</strong> untracked successfully
+    </div>
+  `;
+  
+  document.body.appendChild(notification);
+  
+  // Add show class for animation
+  setTimeout(() => notification.classList.add('show'), 100);
+  
+  // Remove after 3 seconds
+  setTimeout(() => {
+    notification.classList.remove('show');
+    setTimeout(() => document.body.removeChild(notification), 300);
+  }, 3000);
+}
 
 /**
  * Handle manual price check trigger

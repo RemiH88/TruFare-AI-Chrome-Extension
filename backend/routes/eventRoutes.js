@@ -77,6 +77,48 @@ router.post('/', process.env.NODE_ENV === 'development' ? (req, res, next) => {
       });
     }
 
+    // Step 1.5: Check tracking limit (30 events per user)
+    let currentEventCount = 0;
+    
+    if (process.env.NODE_ENV === 'development' && userJWT === 'mock-jwt-token-for-dev') {
+      // Development mode - simulate current count
+      currentEventCount = 2; // Mock low count for development
+    } else {
+      // Production mode - get actual count from database
+      const { count, error: countError } = await userSupabase
+        .from('events')
+        .select('*', { count: 'exact', head: true })
+        .eq('user_id', req.user.sub);
+
+      if (countError) {
+        console.error('[EventRoutes] Error checking event count:', countError);
+        return res.status(500).json({
+          success: false,
+          message: 'Failed to check tracking limit',
+          error: {
+            code: countError.code,
+            message: countError.message
+          }
+        });
+      }
+      
+      currentEventCount = count || 0;
+    }
+
+    console.log(`[EventRoutes] User ${req.user.sub} currently has ${currentEventCount} events tracked`);
+
+    // Enforce 30-event limit for V1 free tier
+    const TRACKING_LIMIT = 30;
+    if (currentEventCount >= TRACKING_LIMIT) {
+      return res.status(400).json({
+        success: false,
+        message: `Tracking limit reached. You can track up to ${TRACKING_LIMIT} events. Please untrack some events to add new ones.`,
+        code: 'TRACKING_LIMIT_REACHED',
+        currentCount: currentEventCount,
+        limit: TRACKING_LIMIT
+      });
+    }
+
     // Helper function to parse event date
     const parseEventDate = (dateString) => {
       if (!dateString) return null;
@@ -291,6 +333,107 @@ router.delete('/clear', process.env.NODE_ENV === 'development' ? (req, res, next
     res.status(500).json({
       success: false,
       message: 'Internal server error',
+      error: {
+        name: error.name,
+        message: error.message,
+        stack: process.env.NODE_ENV === 'development' ? error.stack : undefined
+      }
+    });
+  }
+});
+
+// DELETE /api/events/untrack/:eventId - Untrack a specific event
+router.delete('/untrack/:eventId', verifySupabaseAuth, async (req, res) => {
+  console.log('[EventRoutes] DELETE /api/events/untrack received for user:', req.user?.sub);
+  
+  try {
+    const { eventId } = req.params;
+    const userJWT = req.headers.authorization?.split(' ')[1];
+    
+    if (!eventId) {
+      return res.status(400).json({
+        success: false,
+        message: 'Event ID is required'
+      });
+    }
+    
+    if (!userJWT) {
+      return res.status(401).json({
+        success: false,
+        message: 'JWT token is required for untrack operation'
+      });
+    }
+    
+    // Create Supabase client with user's JWT for RLS operations
+    const userSupabase = getSupabaseClientWithJWT(userJWT);
+    console.log('[EventRoutes] Created JWT-authenticated Supabase client for untrack operation');
+    
+    // First, verify the event exists and belongs to the user
+    const { data: existingEvent, error: fetchError } = await userSupabase
+      .from('events')
+      .select('id, event_name, user_id')
+      .eq('id', eventId)
+      .eq('user_id', req.user.sub)
+      .single();
+    
+    if (fetchError) {
+      console.error('[EventRoutes] Error fetching event for untrack:', fetchError);
+      if (fetchError.code === 'PGRST116') {
+        return res.status(404).json({
+          success: false,
+          message: 'Event not found or you do not have permission to untrack it'
+        });
+      }
+      return res.status(500).json({
+        success: false,
+        message: 'Failed to verify event ownership',
+        error: fetchError
+      });
+    }
+    
+    if (!existingEvent) {
+      return res.status(404).json({
+        success: false,
+        message: 'Event not found or you do not have permission to untrack it'
+      });
+    }
+    
+    console.log(`[EventRoutes] Untracking event: ${existingEvent.event_name} for user: ${req.user.sub}`);
+    
+    // Delete the event
+    const { error: deleteError } = await userSupabase
+      .from('events')
+      .delete()
+      .eq('id', eventId)
+      .eq('user_id', req.user.sub);
+    
+    if (deleteError) {
+      console.error('[EventRoutes] Error deleting event:', deleteError);
+      return res.status(500).json({
+        success: false,
+        message: 'Failed to untrack event',
+        error: deleteError
+      });
+    }
+    
+    console.log(`[EventRoutes] Successfully untracked event: ${existingEvent.event_name}`);
+    
+    res.status(200).json({
+      success: true,
+      message: 'Event untracked successfully',
+      data: {
+        untrackedEvent: {
+          id: existingEvent.id,
+          name: existingEvent.event_name
+        }
+      }
+    });
+    
+  } catch (error) {
+    console.error('[EventRoutes] Unexpected error in untrack operation:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Internal server error while untracking event',
       error: {
         name: error.name,
         message: error.message,

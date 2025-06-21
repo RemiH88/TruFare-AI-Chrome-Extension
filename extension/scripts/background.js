@@ -217,6 +217,21 @@ async function handleExtractionResult(message, sender, sendResponse) {
 
     if (!response.ok) {
       const errorData = await response.json();
+      
+      // Special handling for tracking limit error
+      if (errorData.code === 'TRACKING_LIMIT_REACHED') {
+        console.warn('🚫 Tracking limit reached:', errorData.message);
+        sendResponse({
+          success: false,
+          error: errorData.message,
+          code: 'TRACKING_LIMIT_REACHED',
+          currentCount: errorData.currentCount,
+          limit: errorData.limit,
+          message: `Tracking limit reached! You can track up to ${errorData.limit} events. Please untrack some events to add new ones.`
+        });
+        return;
+      }
+      
       throw new Error(`Backend API error: ${errorData.message || response.statusText}`);
     }
 

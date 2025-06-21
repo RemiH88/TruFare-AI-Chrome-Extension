@@ -203,7 +203,14 @@ function sendExtractionResult(extractedData) {
         }
       } else {
         console.error('[ContentScript] Background script error:', response?.error);
-        showExtractionError(response?.error);
+        
+        // Special handling for tracking limit reached
+        if (response?.code === 'TRACKING_LIMIT_REACHED') {
+          showTrackingLimitError(response);
+        } else {
+          showExtractionError(response?.error);
+        }
+        
         setButtonState('error'); // Update button to error state
       }
     });
@@ -248,6 +255,62 @@ function showExtractionFeedback(eventSummary) {
   setTimeout(() => {
     notification.remove();
   }, 5000);
+}
+
+function showTrackingLimitError(response) {
+  console.warn('[ContentScript] Showing tracking limit error to user:', response);
+  
+  // Create tracking limit specific notification
+  const notification = document.createElement('div');
+  notification.innerHTML = `
+    <div style="
+      position: fixed; 
+      top: 20px; 
+      right: 20px; 
+      background: linear-gradient(135deg, #FF6F66, #E53E3E); 
+      color: white; 
+      padding: 16px 20px; 
+      border-radius: 12px; 
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; 
+      font-size: 14px; 
+      z-index: 10000;
+      box-shadow: 0 6px 20px rgba(255, 111, 102, 0.4);
+      max-width: 350px;
+      border: 2px solid white;
+    ">
+      <div style="display: flex; align-items: center; margin-bottom: 8px;">
+        <span style="font-size: 18px; margin-right: 8px;">🚫</span>
+        <strong>Tracking Limit Reached</strong>
+      </div>
+      <div style="margin-bottom: 8px; font-size: 13px; opacity: 0.9;">
+        You're tracking ${response.currentCount}/${response.limit} events
+      </div>
+      <div style="font-size: 12px; opacity: 0.8;">
+        Please untrack some events in your dashboard to track new ones.
+      </div>
+      <button onclick="window.open('${chrome.runtime.getURL('dashboard/dashboard.html')}', '_blank')" 
+              style="
+                background: white; 
+                color: #E53E3E; 
+                border: none; 
+                padding: 6px 12px; 
+                border-radius: 6px; 
+                font-size: 11px; 
+                font-weight: 600; 
+                cursor: pointer; 
+                margin-top: 8px;
+              ">
+        Open Dashboard
+      </button>
+    </div>
+  `;
+  
+  document.body.appendChild(notification);
+  
+  // Remove notification after 8 seconds (longer for important message)
+  setTimeout(() => {
+    notification.remove();
+  }, 8000);
 }
 
 function showExtractionError(error) {

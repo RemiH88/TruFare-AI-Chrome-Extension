@@ -96,9 +96,9 @@ router.get('/summary', process.env.NODE_ENV === 'development' ? (req, res, next)
 
     console.log(`[DashboardRoutes] Fetched ${events?.length || 0} events for user`);
 
-    // Step 2: Process events and calculate statistics
+    // Step 2: Process events and calculate fee transparency statistics
     const processedEvents = [];
-    let totalSavings = 0;
+    let totalFeesRevealed = 0;
     let totalOriginalPrice = 0;
     let totalFinalPrice = 0;
     const platformStats = {};
@@ -110,30 +110,34 @@ router.get('/summary', process.env.NODE_ENV === 'development' ? (req, res, next)
       const feeAmount = totalPrice - originalPrice;
       const feePercentage = originalPrice > 0 ? (feeAmount / originalPrice) * 100 : 0;
       
+
+      
       // Determine fee category
       let feeCategory = 'Low';
       if (feePercentage >= 25) feeCategory = 'High';
       else if (feePercentage >= 15) feeCategory = 'Medium';
 
-      // Calculate savings (fees paid)
-      const savings = feeAmount;
-      totalSavings += savings;
+      // Calculate revealed fees (transparency value)
+      const revealedFees = feeAmount;
+      totalFeesRevealed += revealedFees;
       totalOriginalPrice += originalPrice;
       totalFinalPrice += totalPrice;
 
-      // Update platform statistics
+      // Update platform statistics with platform-specific tracking
       const platform = event.source_platform || 'Unknown';
       if (!platformStats[platform]) {
         platformStats[platform] = {
           count: 0,
-          totalSavings: 0,
+          totalFeesRevealed: 0,
           averageFeePercentage: 0,
-          totalFees: 0
+          totalFees: 0,
+          totalOriginalPrice: 0  // Track platform-specific original prices
         };
       }
       platformStats[platform].count += 1;
-      platformStats[platform].totalSavings += savings;
+      platformStats[platform].totalFeesRevealed += revealedFees;
       platformStats[platform].totalFees += feeAmount;
+      platformStats[platform].totalOriginalPrice += originalPrice;  // Add to platform total
 
       // Update fee category statistics
       feeCategoryStats[feeCategory] += 1;
@@ -148,38 +152,40 @@ router.get('/summary', process.env.NODE_ENV === 'development' ? (req, res, next)
         ticketUrl: event.ticket_url,
         originalPrice: originalPrice,
         totalPrice: totalPrice,
-        feeAmount: savings,
+        feeAmount: revealedFees,
         feePercentage: Math.round(feePercentage * 100) / 100,
         feeCategory: feeCategory,
         createdAt: event.created_at,
         // Format prices for display (convert from cents to dollars)
         originalPriceFormatted: `$${(originalPrice / 100).toFixed(2)}`,
         totalPriceFormatted: `$${(totalPrice / 100).toFixed(2)}`,
-        feeAmountFormatted: `$${(savings / 100).toFixed(2)}`
+        feeAmountFormatted: `$${(revealedFees / 100).toFixed(2)}`
       });
     });
 
-    // Step 3: Calculate platform averages
+    // Step 3: Calculate platform-specific averages
     Object.keys(platformStats).forEach(platform => {
       const stats = platformStats[platform];
-      stats.averageFeePercentage = stats.count > 0 
-        ? Math.round((stats.totalFees / (totalOriginalPrice || 1)) * 100 * 100) / 100 
+      // Calculate platform-specific fee percentage using platform's own original prices
+      stats.averageFeePercentage = stats.totalOriginalPrice > 0 
+        ? Math.round((stats.totalFees / stats.totalOriginalPrice) * 100 * 100) / 100 
         : 0;
-      stats.totalSavingsFormatted = `$${(stats.totalSavings / 100).toFixed(2)}`;
+      stats.totalFeesRevealedFormatted = `$${(stats.totalFeesRevealed / 100).toFixed(2)}`;
+      stats.averageFeePercentageFormatted = `${stats.averageFeePercentage}%`;
     });
 
-    // Step 4: Calculate overall statistics
+    // Step 4: Calculate overall fee transparency statistics
     const totalEvents = events.length;
     const averageFeePercentage = totalOriginalPrice > 0 
-      ? Math.round((totalSavings / totalOriginalPrice) * 100 * 100) / 100 
+      ? Math.round((totalFeesRevealed / totalOriginalPrice) * 100 * 100) / 100 
       : 0;
 
-    // Step 5: Prepare comprehensive response
+    // Step 5: Prepare comprehensive response with transparency focus
     const dashboardData = {
       summary: {
         totalEvents,
-        totalSavings: Math.round(totalSavings * 100) / 100,
-        totalSavingsFormatted: `$${(totalSavings / 100).toFixed(2)}`,
+        totalFeesRevealed: Math.round(totalFeesRevealed * 100) / 100,
+        totalFeesRevealedFormatted: `$${(totalFeesRevealed / 100).toFixed(2)}`,
         totalOriginalPrice: Math.round(totalOriginalPrice * 100) / 100,
         totalFinalPrice: Math.round(totalFinalPrice * 100) / 100,
         averageFeePercentage,
@@ -204,7 +210,7 @@ router.get('/summary', process.env.NODE_ENV === 'development' ? (req, res, next)
 
     console.log('[DashboardRoutes] Dashboard data prepared:', {
       totalEvents: dashboardData.summary.totalEvents,
-      totalSavings: dashboardData.summary.totalSavingsFormatted,
+      totalFeesRevealed: dashboardData.summary.totalFeesRevealedFormatted,
       platforms: Object.keys(platformStats)
     });
 

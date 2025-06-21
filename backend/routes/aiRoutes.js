@@ -244,12 +244,12 @@ router.get('/user-insights', verifySupabaseAuth, async (req, res) => {
     
     if (allFees.length > 0) {
       const averageFee = allFees.reduce((sum, fee) => sum + fee, 0) / allFees.length;
-      const totalSavingsOpportunity = userEvents
+      const totalFeesRevealedOpportunity = userEvents
         .filter(event => event.base_price && event.total_price)
         .reduce((sum, event) => {
           const feePercentage = ((event.total_price - event.base_price) / event.base_price) * 100;
           if (feePercentage > 20) {
-            return sum + (event.total_price - event.base_price) * 0.1; // Estimate 10% potential savings
+            return sum + (event.total_price - event.base_price) * 0.1; // Estimate 10% transparency opportunity  
           }
           return sum;
         }, 0);
@@ -258,7 +258,7 @@ router.get('/user-insights', verifySupabaseAuth, async (req, res) => {
         type: 'user_summary',
         averageFeePercentage: averageFee.toFixed(1),
         totalEvents: userEvents.length,
-        potentialSavings: (totalSavingsOpportunity / 100).toFixed(2),
+        potentialFeesRevealed: (totalFeesRevealedOpportunity / 100).toFixed(2),
         message: `Your average fee: ${averageFee.toFixed(1)}% across ${userEvents.length} events`
       });
     }

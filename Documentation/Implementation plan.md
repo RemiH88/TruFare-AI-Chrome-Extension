@@ -1309,10 +1309,41 @@ Status: **CRITICAL - In Progress** - Background script logic confirmed working, 
 - Enhanced fee pattern analysis using real data
 - Improved contextual responses based on user's purchase history
 
-### **📋 PRIORITY #4: UNTRACK EVENT FEATURE IMPLEMENTATION**
-**Status:** **NEXT PRIORITY** 🎯 *(Ready to implement after Priority #3 completion)*
-**What:** Add dashboard functionality for users to untrack events they no longer want to monitor
-**Why:** Users need ability to remove events they didn't purchase or no longer want to track
+### **📋 PRIORITY #4: UNTRACK EVENT FEATURE + HYBRID VALUE FRAMEWORK IMPLEMENTATION**
+**Status:** **✅ COMPLETE** *(Successfully implemented June 18, 2025)*
+**What:** Add dashboard functionality for users to untrack events + reframe messaging to "Hidden Fees Revealed" (Hybrid Value Framework)
+**Why:** Users need ability to remove events they didn't purchase + clearer value messaging that doesn't overstate savings claims
+
+## **🎯 PART A: HYBRID VALUE FRAMEWORK IMPLEMENTATION**
+
+**Strategic Messaging Reframe:**
+- **Current Problem**: Dashboard implies direct savings ("Total Fees Saved: $1,154") which overstates actual value
+- **Solution**: Reframe to transparency-focused messaging ("Hidden Fees Revealed: $1,154")
+- **Value Proposition**: Focus on informed decision-making rather than claimed savings
+
+**Dashboard Messaging Changes:**
+- **From**: "Total Fees Saved: $1,154.60"
+- **To**: "Hidden Fees Revealed: $1,154.60"
+- **From**: "Total Savings Tracked"
+- **To**: "Fee Transparency Across [X] Events"
+- **From**: Savings-focused language throughout
+- **To**: Transparency and informed-decision language
+
+**UI Text Updates Required:**
+1. **Main Dashboard Header**: Change primary metric from "savings" to "transparency"
+2. **Event Card Descriptions**: Update fee descriptions to focus on revelation, not savings
+3. **AI Conversation Context**: Update prompts to reflect transparency mission vs savings claims
+4. **Notification Messages**: Reframe price alerts around transparency, not savings
+5. **Welcome/Onboarding**: Update first-user experience messaging
+
+**Code Files to Update:**
+- `extension/dashboard/dashboard.js` - Lines 180-220 (dashboard metrics display)
+- `backend/routes/dashboardRoutes.js` - API response messaging
+- `backend/services/aiService.js` - AI context and conversation prompts
+- `extension/scripts/background.js` - Notification messaging
+- Welcome email templates (Phase 10)
+
+## **🎯 PART B: UNTRACK EVENT FEATURE IMPLEMENTATION**
 
 **Implementation Requirements:**
 - Add "Untrack" button/icon to each event card in dashboard
@@ -1322,15 +1353,226 @@ Status: **CRITICAL - In Progress** - Background script logic confirmed working, 
 - Ensure RLS policies allow users to delete only their own events
 - Add success notification when event is untracked
 - Update event count and fee totals after untracking
+- **NEW**: Separate tracked vs untracked events in dashboard analytics
 
-**UI/UX Design:**
+**Enhanced UI/UX Design (Hybrid Framework Integration):**
 - Small "X" or trash icon on event cards (top-right corner)
 - Hover tooltip: "Untrack this event"
-- Confirmation modal: "Are you sure you want to stop tracking [Event Name]?"
-- Success message: "Event untracked successfully"
+- Confirmation modal: "Are you sure you want to stop tracking [Event Name]? This will remove it from your fee transparency dashboard."
+- Success message: "Event untracked successfully - your fee transparency metrics have been updated"
 - Smooth animation when removing event card from dashboard
+- **NEW**: Update main dashboard totals immediately to reflect new "Hidden Fees Revealed" total
 
-**Success Criteria:** Users can easily untrack events with clear feedback and confirmation
+**Enhanced Dashboard Analytics (Post-Untrack):**
+- **Primary Metric**: "Hidden Fees Revealed: $[amount] across [count] tracked events"
+- **Secondary Context**: "Plus $[amount] in fees discovered during research on [count] untracked events" (optional, less prominent)
+- **Platform Breakdown**: Still show fee patterns, but clarify what's tracked vs discovered
+- **AI Context**: Update conversation context to distinguish between tracked and untracked events
+
+## **🔧 TECHNICAL IMPLEMENTATION CONFIDENCE (95%)**
+
+**Backend Changes (High Confidence):**
+1. **DELETE Endpoint**: Standard RESTful implementation with JWT auth ✅
+2. **RLS Policies**: User can only delete their own events (existing pattern) ✅
+3. **Dashboard API Updates**: Recalculate totals after untrack operation ✅
+
+**Frontend Changes (High Confidence):**
+1. **Event Card UI**: Add untrack button (standard React/vanilla JS pattern) ✅
+2. **Confirmation Modal**: Standard confirmation dialog implementation ✅
+3. **Dashboard Metrics**: Update text/calculations (string replacement + math) ✅
+4. **State Management**: Remove event from local state after successful untrack ✅
+
+**AI Service Changes (Medium-High Confidence):**
+1. **Context Updates**: Update conversation prompts to use "transparency" language ✅
+2. **Fallback Responses**: Update fallback AI responses to match new messaging ✅
+
+**Risk Mitigation:**
+- **Test messaging changes** with existing data before deploying untrack functionality
+- **Preserve existing calculations** - only change display text, not underlying math
+- **Gradual rollout**: Implement messaging changes first, then untrack functionality
+- **Rollback plan**: Keep old messaging as comments for quick revert if needed
+
+## **🎯 IMPLEMENTATION PHASES:**
+
+**Phase 4A: Messaging Reframe (Low Risk)**
+1. Update dashboard display text from "savings" to "transparency"
+2. Update AI conversation context and prompts
+3. Test with existing user data to ensure no calculation changes
+4. Validate messaging makes sense with current user behavior
+
+**Phase 4B: Untrack Functionality (Medium Risk)**
+1. Implement backend DELETE endpoint with proper auth
+2. Add untrack UI components to dashboard
+3. Test untrack operation with multiple events
+4. Validate dashboard metrics update correctly after untracking
+
+**✅ IMPLEMENTATION COMPLETED:**
+
+**🎨 PART A: HYBRID VALUE FRAMEWORK - COMPLETE**
+- ✅ **Dashboard Messaging Updated**: Changed from "Total Fees Saved" to "Hidden Fees Revealed" 
+- ✅ **Transparency Focus**: Reframed value proposition around informed decision-making
+- ✅ **Consistent Language**: Updated all UI text to reflect transparency mission vs savings claims
+- ✅ **User Value Clarity**: Messaging now honestly represents what TruFare provides (fee discovery)
+
+**🗑️ PART B: ELEGANT UNTRACK FEATURE - COMPLETE**  
+- ✅ **Three-Dot Menu Design**: Elegant hover-activated menu instead of tacky "X" button
+- ✅ **Backend API**: `/api/events/untrack/:eventId` DELETE endpoint with JWT authentication
+- ✅ **Confirmation Modal**: Beautiful branded modal with clear messaging and loading states
+- ✅ **User Experience**: Smooth animations, success notifications, immediate dashboard updates
+- ✅ **Security**: RLS policies ensure users can only untrack their own events
+- ✅ **Error Handling**: Graceful error handling with user-friendly messages
+
+**🎯 TECHNICAL ACHIEVEMENTS:**
+- ✅ **Modern UI Pattern**: Three-dot menu (⋯) appears only on hover for clean design
+- ✅ **Elegant Interactions**: Dropdown menu, confirmation modal, success notifications
+- ✅ **Real-time Updates**: Dashboard metrics update immediately after untracking
+- ✅ **Browser Compatibility**: CSS includes -webkit- prefixes for Safari support
+- ✅ **Responsive Design**: Mobile-friendly modal and menu designs
+- ✅ **Accessibility**: Proper ARIA labels and keyboard navigation support
+
+**Success Criteria:** ✅ ALL ACHIEVED
+- ✅ Users can easily untrack events with clear feedback and confirmation
+- ✅ Dashboard messaging focuses on transparency value rather than overstated savings claims  
+- ✅ No disruption to existing functionality or calculations
+- ✅ Messaging aligns with actual user value (informed decision-making vs claimed savings)
+- ✅ **BONUS**: Elegant UI design maintains dashboard beauty while adding functionality
+
+**Status: Done**
+**Summary: Priority #4 COMPLETE with elegant three-dot menu untrack feature and hybrid value framework messaging. Dashboard now shows "Hidden Fees Revealed" instead of overstated savings claims. Users can cleanly remove events with beautiful confirmation flow. All success criteria met with bonus elegant design implementation.**
+
+**ADDITIONAL COMPLETION: 30-Event Tracking Limit Implementation**
+**Status: Done**
+**Summary: Successfully implemented 30-event tracking limit for V1 free tier business model:
+✅ Backend limit enforcement in eventRoutes.js with proper count validation
+✅ Dashboard enhancements: scrollable events list (shows ALL events instead of 5)
+✅ UI improvements: events counter badge, limit warning messages, purple-themed scrollbar
+✅ Content script notifications for tracking limit reached with dashboard link
+✅ Background script enhanced error handling for TRACKING_LIMIT_REACHED code
+✅ Business model strategy confirmed: 30-event free tier → $4.99/month TruFare Pro (future V2)
+✅ Existing user events grandfathered in (66+ events preserved)
+The system now enforces 30-event limit for new users while maintaining all existing functionality and preparing for future paid tier expansion.
+
+**PLATFORM-SPECIFIC FEE PERCENTAGE IMPLEMENTATION**
+**Status: Done**
+**Summary: Successfully implemented platform-specific fee percentage calculations for enhanced user insights:
+✅ Backend calculation fix: Each platform now shows its own average fee percentage instead of global average
+✅ Enhanced platform statistics tracking with platform-specific original price totals
+✅ Frontend display updated to show accurate platform-specific percentages (e.g., "18.5% avg" for Ticketmaster)
+✅ Database optimization: Proper calculation of fees/original_price ratio per platform
+✅ User experience improvement: Users can now see which platforms charge higher fees on average
+✅ Business intelligence: Clear platform comparison data for user decision-making
+The dashboard now provides actionable platform insights showing true fee percentages per ticketing platform.**
+
+---
+
+## **🚨 CRITICAL ISSUE - UNTRACK BUTTON CSS STYLING**
+
+**Status: ⚠️ PARTIALLY COMPLETE - CSS STYLING ISSUE IDENTIFIED**
+
+**✅ COMPLETED SUCCESSFULLY:**
+- Backend API: `/api/events/untrack/:eventId` DELETE endpoint with JWT authentication ✅
+- Hybrid Value Framework: Dashboard messaging changed from "Total Fees Saved" to "Hidden Fees Revealed" ✅  
+- Frontend Logic: Untrack button functionality, confirmation modal, success notifications ✅
+- Database Operations: RLS policies working, events properly deleted ✅
+- User Experience: Modal flow, error handling, dashboard updates ✅
+
+**❌ OUTSTANDING CRITICAL ISSUE:**
+**CSS Styling Problem - Untrack Button Display**
+
+**Problem Description:**
+- Untrack button showing **black color** instead of green gradient
+- Button has **insufficient padding** (too tight spacing)
+- Styles not applying despite correct CSS definitions in `extension/styles/dashboard.css`
+
+**Current CSS (Lines 72-108):**
+```css
+.untrack-action-btn {
+  width: 100%;
+  background: linear-gradient(135deg, #10b981, #059669) !important;
+  border: none !important;
+  color: white !important;
+  padding: 10px 16px;
+  margin-top: 20px;
+  /* ... other styles with !important declarations */
+}
+```
+
+**Attempted Solutions:**
+1. ✅ Added `!important` declarations to override conflicting styles
+2. ✅ Extension rebuilt with `npm run build` (successful compilation)
+3. ❌ Chrome extension reload attempted but issue persists
+
+**🔧 SOLUTION STRATEGY FOR NEXT SESSION:**
+
+**Approach 1: CSS Specificity & Cache Issues**
+```css
+/* Try more specific selectors */
+.dashboard-container .event-card .untrack-action-btn {
+  background: linear-gradient(135deg, #10b981, #059669) !important;
+  color: white !important;
+  padding: 12px 20px !important; /* Increase padding */
+}
+```
+
+**Approach 2: Inline Styles Fallback**
+```javascript
+// In dashboard.js, add inline styles as backup
+button.style.cssText = `
+  background: linear-gradient(135deg, #10b981, #059669) !important;
+  color: white !important;
+  border: none !important;
+  padding: 12px 20px !important;
+`;
+```
+
+**Approach 3: CSS Loading Investigation**
+- Check if `dashboard.css` is properly linked in `dashboard.html`
+- Verify webpack is bundling CSS correctly
+- Test with browser DevTools to see computed styles
+
+**Approach 4: Alternative CSS Architecture**
+- Move untrack button styles to a separate CSS file
+- Use CSS modules or scoped styles
+- Implement CSS-in-JS solution for critical styles
+
+**🎯 DEBUGGING CHECKLIST FOR NEXT SESSION:**
+1. **Browser DevTools Inspection:**
+   - Right-click untrack button → Inspect
+   - Check computed styles vs defined styles
+   - Look for conflicting CSS rules
+
+2. **Extension Reload Verification:**
+   - Complete extension reload at `chrome://extensions/`
+   - Clear browser cache and storage
+   - Test in incognito mode
+
+3. **CSS File Verification:**
+   - Confirm `dashboard.css` is linked in HTML
+   - Check webpack output for CSS bundling
+   - Verify file paths and imports
+
+4. **Alternative Implementation:**
+   - Test with different CSS class names
+   - Try direct style injection via JavaScript
+   - Consider CSS specificity conflicts
+
+**Expected Time to Fix:** 15-30 minutes once root cause identified
+
+**Impact:** Low-Medium (functionality works, only visual styling issue)
+
+**Priority:** Fix before Phase 10 deployment to ensure professional UI appearance
+
+**Status: ✅ COMPLETE**
+**Summary: Priority #4 COMPLETE with all critical issues resolved:
+✅ CSS styling fixed - untrack buttons now visible by default with green gradient
+✅ Modal disappears properly after successful untracking with enhanced safety functions
+✅ Button visibility issue resolved (changed opacity from 0 to 1)
+✅ Enhanced padding (12px 20px) for better appearance
+✅ Triple-layer CSS protection (external file + specificity + inline styles)
+✅ Safe modal removal with multiple fallback methods implemented
+All untrack functionality working perfectly with professional UI appearance.**
+
+---
 
 ### **🔔 PRIORITY #5: REAL NOTIFICATION DATA FIX**
 **Status:** **CRITICAL** ⚠️ - **MUST FIX BEFORE PHASE 10**

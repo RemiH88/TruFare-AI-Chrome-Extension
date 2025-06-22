@@ -175,7 +175,15 @@ export class PatternTicketStrategy extends ExtractionStrategy {
       data.seats = urlParams.get('seats');
     }
 
-    return Object.keys(data).length > 3 ? data : null; // Must have more than just basic fields
+    // Enhanced validation: Check for essential fields, not just key count
+    const hasEssentialData = data.eventTitle || data.eventId || data.totalPrice || data.basePrice;
+    
+    if (!hasEssentialData) {
+      this.log('⚠️ SeatGeek: No essential data extracted, returning null');
+      return null;
+    }
+    
+    return data;
   }
 
   /**
@@ -241,7 +249,15 @@ export class PatternTicketStrategy extends ExtractionStrategy {
       data.totalPrice = parseFloat(urlParams.get('price'));
     }
 
-    return Object.keys(data).length > 3 ? data : null;
+    // Enhanced validation: Check for essential fields, not just key count
+    const hasEssentialData = data.eventTitle || data.eventId || data.totalPrice || data.basePrice;
+    
+    if (!hasEssentialData) {
+      this.log('⚠️ Ticketmaster: No essential data extracted, returning null');
+      return null;
+    }
+    
+    return data;
   }
 
   /**
@@ -338,7 +354,15 @@ export class PatternTicketStrategy extends ExtractionStrategy {
       }
     }
 
-    return Object.keys(data).length > 3 ? data : null;
+    // Enhanced validation: Check for essential fields, not just key count
+    const hasEssentialData = data.eventTitle || data.eventId || data.totalPrice || data.basePrice;
+    
+    if (!hasEssentialData) {
+      this.log('⚠️ StubHub: No essential data extracted, returning null');
+      return null;
+    }
+    
+    return data;
   }
 
   /**
@@ -403,7 +427,15 @@ export class PatternTicketStrategy extends ExtractionStrategy {
       this.extractVividSeatsCheckoutData(data, urlParams);
     }
 
-    return Object.keys(data).length > 3 ? data : null;
+    // Enhanced validation: Check for essential fields, not just key count
+    const hasEssentialData = data.eventTitle || data.eventId || data.totalPrice || data.basePrice;
+    
+    if (!hasEssentialData) {
+      this.log('⚠️ VividSeats: No essential data extracted, returning null');
+      return null;
+    }
+    
+    return data;
   }
 
   /**

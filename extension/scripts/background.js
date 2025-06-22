@@ -147,8 +147,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       handleExtractionResult(message, sender, sendResponse);
       break;
       
-    case 'TRIGGER_PRICE_CHECK':
-      handleTriggerPriceCheck(message, sender, sendResponse);
+    case 'TRIGGER_SMART_PRICE_CHECK':
+      handleSmartPriceCheck(message, sender, sendResponse);
       break;
       
     case 'GET_NOTIFICATIONS':
@@ -335,26 +335,62 @@ async function handleExtractionResult(message, sender, sendResponse) {
 }
 
 /**
- * Handle manual price check trigger from dashboard
+ * Handle smart price check trigger from dashboard (SeatGeek & Ticketmaster only)
  */
-async function handleTriggerPriceCheck(message, sender, sendResponse) {
+async function handleSmartPriceCheck(message, sender, sendResponse) {
   try {
-    console.log('🔍 Manual price check triggered from dashboard');
+    console.log('🔍 Smart price check triggered from dashboard (SeatGeek & Ticketmaster)');
     
-    // Perform the same price check as the automatic monitoring
-    await performPriceCheck();
+    // Get user authentication status
+    const result = await chrome.storage.local.get([TRUFARE_AUTH_STATUS_KEY]);
+    const authStatus = result[TRUFARE_AUTH_STATUS_KEY];
     
-    sendResponse({
-      success: true,
-      message: 'Price check completed successfully'
+    if (!authStatus?.isAuthenticated || !authStatus?.accessToken) {
+      throw new Error('User not authenticated');
+    }
+    
+    // Call backend smart price monitoring endpoint
+    const response = await fetch('http://localhost:3000/api/monitoring/check-prices', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${authStatus.accessToken}`
+      }
     });
     
+    if (response.ok) {
+      const data = await response.json();
+      console.log('✅ Smart price check completed:', data);
+      
+      // Process any price changes and send notifications
+      if (data.data.priceChanges && data.data.priceChanges.length > 0) {
+        for (const change of data.data.priceChanges) {
+          await sendPriceChangeNotification(change);
+        }
+      }
+      
+      sendResponse({
+        success: true,
+        message: 'Smart price check completed successfully',
+        data: {
+          checkedEvents: data.data.eventsChecked,
+          priceChanges: data.data.priceChanges || [],
+          supportedPlatforms: data.data.supportedPlatforms,
+          platformBreakdown: data.data.platformBreakdown
+        }
+      });
+      
+    } else {
+      const errorData = await response.json();
+      throw new Error(errorData.message || 'Smart price check failed');
+    }
+    
   } catch (error) {
-    console.error('❌ Error in manual price check:', error);
+    console.error('❌ Error in smart price check:', error);
     sendResponse({
       success: false,
       error: error.message,
-      message: 'Price check failed'
+      message: 'Smart price check failed'
     });
   }
 }

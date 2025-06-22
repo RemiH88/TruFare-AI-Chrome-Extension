@@ -679,8 +679,7 @@ document.addEventListener('DOMContentLoaded', () => {
         <!-- Refresh Button -->
         <div class="actions-section">
           <button id="refresh-dashboard" class="refresh-btn">🔄 Refresh Data</button>
-          <button id="triggerPriceCheck" class="price-check-btn">🔍 Check Prices Now</button>
-          <button id="testNotificationBtn" class="test-btn">🔔 Test Notifications</button>
+          <button id="triggerPriceCheck" class="price-check-btn">🔍 Check Prices Now (SeatGeek & Ticketmaster)</button>
           <p class="last-updated">Last updated: ${new Date(data.metadata.lastUpdated).toLocaleString()}</p>
         </div>
       </div>
@@ -699,16 +698,10 @@ document.addEventListener('DOMContentLoaded', () => {
       };
     }
 
-    // Add price monitoring functionality
+    // Add smart price monitoring functionality
     const triggerPriceCheck = document.getElementById('triggerPriceCheck');
     if (triggerPriceCheck) {
-      triggerPriceCheck.onclick = handleTriggerPriceCheck;
-    }
-
-    // Add notification test functionality
-    const testNotificationBtn = document.getElementById('testNotificationBtn');
-    if (testNotificationBtn) {
-      testNotificationBtn.onclick = handleTestNotification;
+      triggerPriceCheck.onclick = handleSmartPriceCheck;
     }
     
     // Add elegant untrack functionality
@@ -994,9 +987,9 @@ function showUntrackSuccessNotification(eventName) {
 }
 
 /**
- * Handle manual price check trigger
+ * Handle smart price check trigger (SeatGeek & Ticketmaster only)
  */
-async function handleTriggerPriceCheck() {
+async function handleSmartPriceCheck() {
   try {
     const triggerBtn = document.getElementById('triggerPriceCheck');
     if (triggerBtn) {
@@ -1004,87 +997,48 @@ async function handleTriggerPriceCheck() {
       triggerBtn.disabled = true;
     }
 
-    console.log('🔍 Triggering manual price check...');
+    console.log('🔍 Triggering smart price check (SeatGeek & Ticketmaster)...');
     
     // Send message to background script
     const response = await chrome.runtime.sendMessage({
-      type: 'TRIGGER_PRICE_CHECK'
+      type: 'TRIGGER_SMART_PRICE_CHECK'
     });
 
     if (response.success) {
-      console.log('✅ Price check completed successfully');
+      console.log('✅ Smart price check completed successfully');
       
-      // Update button
+      // Update button with results
       if (triggerBtn) {
-        triggerBtn.textContent = '✅ Check Complete';
+        const { checkedEvents, priceChanges, supportedPlatforms } = response.data;
+        
+        if (priceChanges && priceChanges.length > 0) {
+          triggerBtn.textContent = `✅ Found ${priceChanges.length} price changes`;
+        } else {
+          triggerBtn.textContent = `✅ Checked ${checkedEvents} events - No changes`;
+        }
+        
         setTimeout(() => {
-          triggerBtn.textContent = 'Check Prices Now';
+          triggerBtn.textContent = '🔍 Check Prices Now (SeatGeek & Ticketmaster)';
           triggerBtn.disabled = false;
-        }, 2000);
+        }, 3000);
       }
 
-      // Note: Dashboard will auto-refresh from storage changes if needed
+      // Refresh dashboard to show any updates
+      refreshDashboard();
 
     } else {
-      throw new Error(response.error || 'Price check failed');
+      throw new Error(response.error || 'Smart price check failed');
     }
 
   } catch (error) {
-    console.error('❌ Error triggering price check:', error);
+    console.error('❌ Error triggering smart price check:', error);
     
     const triggerBtn = document.getElementById('triggerPriceCheck');
     if (triggerBtn) {
       triggerBtn.textContent = '❌ Error';
       setTimeout(() => {
-        triggerBtn.textContent = 'Check Prices Now';
+        triggerBtn.textContent = '🔍 Check Prices Now (SeatGeek & Ticketmaster)';
         triggerBtn.disabled = false;
-      }, 2000);
-    }
-  }
-}
-
-/**
- * Handle test notification
- */
-async function handleTestNotification() {
-  try {
-    const testBtn = document.getElementById('testNotificationBtn');
-    if (testBtn) {
-      testBtn.textContent = 'Testing...';
-      testBtn.disabled = true;
-    }
-
-    console.log('🧪 Testing notification system...');
-    
-    // Send message to background script to test notifications
-    const response = await chrome.runtime.sendMessage({
-      type: 'GET_NOTIFICATIONS'
-    });
-
-    if (response.success) {
-      console.log('✅ Notification test completed');
-      
-      if (testBtn) {
-        testBtn.textContent = '✅ Test Complete';
-        setTimeout(() => {
-          testBtn.textContent = '🔔 Test Notifications';
-          testBtn.disabled = false;
-        }, 2000);
-      }
-
-    } else {
-      throw new Error(response.error || 'Notification test failed');
-    }
-
-  } catch (error) {
-    console.error('❌ Error testing notifications:', error);
-    
-    const testBtn = document.getElementById('testNotificationBtn');
-    if (testBtn) {
-      testBtn.textContent = '❌ Error';
-      setTimeout(() => {
-        testBtn.textContent = '🔔 Test Notifications';
-        testBtn.disabled = false;
       }, 2000);
     }
   }

@@ -38,3 +38,8 @@ yarn-error.log*
 temp_crx_extract/
 extension.crx
 *.crx *.crx
+
+# Backup files
+*.backup*
+*.bak
+*.broken

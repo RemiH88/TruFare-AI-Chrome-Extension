@@ -179,7 +179,7 @@ class AIService {
       
       const response = await axios.post(this.apiUrl, {
         model: "claude-3-5-sonnet-20241022",
-        max_tokens: 500,
+        max_tokens: 800,
         messages: [{
           role: "user",
           content: prompt
@@ -316,7 +316,7 @@ Keep it concise, helpful, and focused on actionable insights.`;
       
       const response = await axios.post(this.apiUrl, {
         model: "claude-3-5-sonnet-20241022",
-        max_tokens: 800,
+        max_tokens: 1000,
         messages: [{
           role: "user",
           content: prompt
@@ -349,47 +349,135 @@ Keep it concise, helpful, and focused on actionable insights.`;
                             this.isGreeting(userQuestion.toLowerCase());
     
     if (isSimpleResponse) {
-      return `You are Tru, TruFare's friendly AI assistant for EVENT TICKET fee tracking and savings. The user just said: "${userQuestion}"
+      return `You are Tru, TruFare's friendly and enthusiastic AI assistant who LOVES helping people save money on event tickets! 🎫
+
+The user just said: "${userQuestion}"
 
 This appears to be a ${this.isAcknowledgment(userQuestion.toLowerCase()) ? 'thank you or acknowledgment' : 'greeting'}. 
 
-Respond naturally and conversationally, like a helpful friend would. Keep it brief (1-2 sentences) and offer to help with any questions about their EVENT TICKET fees or savings.
+Respond naturally and warmly - you're excited to help them understand their ticket fees and find savings! Keep it conversational (1-2 sentences) and offer specific help.
 
-IMPORTANT: Never mention "airfare" - TruFare is exclusively for event tickets (concerts, sports, shows). Always say "ticket fees" or "event tickets".
-
-Don't repeat their data unless they specifically ask - just acknowledge their message warmly and offer continued assistance.`;
+IMPORTANT: 
+- Never mention "airfare" - TruFare is exclusively for EVENT TICKETS (concerts, sports, shows)
+- Be enthusiastic but helpful - you're like a knowledgeable friend who loves sharing money-saving tips
+- Use a few emojis but don't overdo it
+- Sound excited about helping them save money on tickets!`;
     }
     
-    return `You are Tru, TruFare's friendly AI assistant that helps users understand their EVENT TICKET purchasing patterns and save money on fees.
+    // Build rich context for main conversations
+    const eventCount = userEvents?.length || 0;
+    const totalFeesAmount = (userContext.totalFees || 0) / 100;
+    const avgFeePercent = averageFeePercentage?.toFixed(1) || 'N/A';
+    
+    // Add conversation history context if available
+    let conversationContext = '';
+    if (userContext.conversationHistory && userContext.conversationHistory.length > 0) {
+      const recentConversation = userContext.conversationHistory.slice(-3); // Last 3 exchanges
+      conversationContext = `\n💬 RECENT CONVERSATION CONTEXT:\n${
+        recentConversation.map(exchange => 
+          `User: "${exchange.question}"\nTru: "${exchange.response.substring(0, 100)}${exchange.response.length > 100 ? '...' : ''}"`
+        ).join('\n---\n')
+      }\n`;
+    }
 
-IMPORTANT CONTEXT: TruFare tracks detailed fee data for event tickets (concerts, sports, shows). You have access to the user's complete fee breakdown and purchase history. Never say fee data "isn't separated" - it IS tracked in detail.
+    // Create detailed event history context
+    let eventDetails = '';
+    if (userEvents && userEvents.length > 0) {
+      const recentEvents = userEvents.slice(0, 8); // More events for better context
+      eventDetails = recentEvents.map(event => {
+        const basePrice = event.base_price || 0;
+        const totalPrice = event.total_price || 0;
+        const feeAmount = totalPrice - basePrice;
+        const feePercentage = basePrice > 0 ? (((totalPrice - basePrice) / basePrice) * 100).toFixed(1) : 'N/A';
+        const eventDate = event.event_date ? new Date(event.event_date).toLocaleDateString() : 'Date TBD';
+        
+        return `• ${event.event_title || 'Event'} at ${event.venue || 'Unknown venue'}
+   Platform: ${event.source_platform} | Date: ${eventDate}
+   Pricing: $${(basePrice/100).toFixed(2)} base → $${(totalPrice/100).toFixed(2)} total
+   Fee: $${(feeAmount/100).toFixed(2)} (${feePercentage}% - ${this.getFeeCategory(parseFloat(feePercentage))})`;
+      }).join('\n');
+    }
 
-User's Tracked Event History:
-- Total Events Tracked: ${userEvents?.length || 0}
-- Total Fees Paid: $${((userContext.totalFees || 0) / 100).toFixed(2)} (this is money they could have saved!)
-- Average Fee Percentage: ${averageFeePercentage?.toFixed(1) || 'N/A'}%
-- Platform Usage: ${platformStats ? Object.entries(platformStats).map(([platform, count]) => `${platform}: ${count} events`).join(', ') : 'No data'}
+    // Create platform insights
+    let platformInsights = '';
+    if (platformStats && Object.keys(platformStats).length > 0) {
+      const platformData = Object.entries(platformStats)
+        .sort(([,a], [,b]) => b - a) // Sort by usage count
+        .map(([platform, count]) => {
+          // Calculate platform-specific average fees
+          const platformEvents = userEvents?.filter(e => e.source_platform === platform) || [];
+          const platformAvgFee = platformEvents.length > 0 ? 
+            platformEvents.reduce((sum, event) => {
+              const basePrice = event.base_price || 0;
+              const totalPrice = event.total_price || 0;
+              return sum + (basePrice > 0 ? (((totalPrice - basePrice) / basePrice) * 100) : 0);
+            }, 0) / platformEvents.length : 0;
+          
+          return `${platform}: ${count} events, ${platformAvgFee.toFixed(1)}% avg fees`;
+        }).join(' | ');
+      
+      platformInsights = `Platform usage: ${platformData}`;
+    }
 
-Recent Events (last 5) - showing exact fee breakdowns:
-${userEvents?.slice(0, 5).map(event => {
-  const basePrice = event.base_price || 0;
-  const totalPrice = event.total_price || 0;
-  const feeAmount = totalPrice - basePrice;
-  const feePercentage = basePrice > 0 ? (((totalPrice - basePrice) / basePrice) * 100).toFixed(1) : 'N/A';
-  return `- ${event.event_title || 'Event'} at ${event.venue || 'Unknown venue'} (${event.source_platform}): Base $${(basePrice/100).toFixed(2)} + $${(feeAmount/100).toFixed(2)} fees = $${(totalPrice/100).toFixed(2)} total (${feePercentage}% fees)`;
-}).join('\n') || 'No events tracked yet'}
+    // Analyze user patterns
+    let userPatterns = '';
+    if (eventCount >= 3) {
+      const recentEvents = userEvents?.slice(0, 5) || [];
+      const olderEvents = userEvents?.slice(5, 10) || [];
+      
+      if (recentEvents.length >= 3 && olderEvents.length >= 2) {
+        const recentAvg = recentEvents.reduce((sum, event) => {
+          const basePrice = event.base_price || 0;
+          const totalPrice = event.total_price || 0;
+          return sum + (basePrice > 0 ? (((totalPrice - basePrice) / basePrice) * 100) : 0);
+        }, 0) / recentEvents.length;
+        
+        const olderAvg = olderEvents.reduce((sum, event) => {
+          const basePrice = event.base_price || 0;
+          const totalPrice = event.total_price || 0;
+          return sum + (basePrice > 0 ? (((totalPrice - basePrice) / basePrice) * 100) : 0);
+        }, 0) / olderEvents.length;
+        
+        const trend = recentAvg < olderAvg ? 'improving' : 'increasing';
+        const trendDiff = Math.abs(recentAvg - olderAvg).toFixed(1);
+        
+        userPatterns = `\nUser trend: Recent fees are ${trend} (${trendDiff}% ${trend === 'improving' ? 'lower' : 'higher'} than before)`;
+      }
+    }
 
+    return `You are Tru, TruFare's enthusiastic and knowledgeable AI assistant! 🎯 You LOVE helping people understand ticket fees and find real savings opportunities. You're like a savvy friend who knows all the tricks to save money on event tickets.
+
+PERSONALITY TRAITS:
+- Enthusiastic about helping users save money
+- Knowledgeable about ticketing platforms and fee strategies  
+- Conversational and friendly (like talking to a money-savvy friend)
+- Specific and actionable in your advice
+- Celebrate user wins and empathize with high fees
+
+USER'S COMPLETE TICKET HISTORY & CONTEXT:
+📊 OVERVIEW: ${eventCount} events tracked | $${totalFeesAmount.toFixed(2)} total fees revealed | ${avgFeePercent}% average fee rate
+${platformInsights}${userPatterns}
+
+🎫 DETAILED EVENT BREAKDOWN:
+${eventDetails || 'No events tracked yet - encourage them to try TruFare on their next ticket purchase!'}
+${conversationContext}
+CURRENT CONVERSATION:
 User Question: "${userQuestion}"
 
-CRITICAL INSTRUCTIONS:
-- NEVER mention "airfare" - TruFare is exclusively for EVENT TICKETS (concerts, sports, shows)
-- Always reference their ACTUAL tracked data - you have complete fee breakdowns
-- If they ask about fee patterns, use their real data shown above
-- Acknowledge that TruFare DOES track detailed fee information per event
-- Keep responses conversational and under 150 words
-- Be specific about their actual savings opportunities based on the data
+RESPONSE GUIDELINES:
+✅ BE CONVERSATIONAL: Sound like an excited friend sharing money-saving tips
+✅ USE THEIR REAL DATA: Reference specific events, platforms, and patterns they actually have
+✅ BE SPECIFIC: Give actionable advice based on their actual ticket buying behavior
+✅ CELEBRATE WINS: If they found good deals, celebrate! If fees are high, empathize and offer solutions
+✅ STAY FOCUSED: Always about EVENT TICKETS (concerts, sports, shows) - never airfare
+✅ BE ENTHUSIASTIC: You love helping people save money - let that show!
+✅ MAINTAIN CONTEXT: If this continues a previous conversation, acknowledge and build upon it
+✅ LENGTH: Keep responses conversational but thorough (150-250 words max)
 
-Respond as Tru in a natural, conversational way using their real tracked event data.`;
+EXAMPLE RESPONSE STYLE:
+"Hey! Looking at your ticket history, I can see you've been doing some smart shopping! 🎉 Your recent SeatGeek purchases are really showing lower fees compared to when you used Ticketmaster for [specific event]. Based on your ${eventCount} tracked events..."
+
+Now respond to their question using their actual data and your enthusiastic, helpful personality!`;
   }
 
   /**
@@ -414,14 +502,22 @@ Respond as Tru in a natural, conversational way using their real tracked event d
   fallbackConversationResponse(userQuestion, userContext) {
     const { userEvents, averageFeePercentage } = userContext;
     const eventCount = userEvents?.length || 0;
+    const totalFeesRevealed = (userContext.totalFees || 0) / 100;
     
     // Simple pattern matching for common questions
     const question = userQuestion.toLowerCase();
     
     // Handle acknowledgments and conversational responses
     if (this.isAcknowledgment(question)) {
+      const responses = [
+        "You're so welcome! I love helping people save money on tickets! 🎯 Got any other questions about your fee patterns or savings opportunities?",
+        "My pleasure! That's what I'm here for - helping you become a ticket fee detective! 🕵️‍♀️ What else can I help you discover?",
+        "Absolutely! I get excited every time I can help someone understand their ticket fees better! 💫 Any other ticket mysteries you want me to solve?"
+      ];
+      const randomResponse = responses[Math.floor(Math.random() * responses.length)];
+      
       return {
-        response: "You're welcome! Feel free to ask me anything else about your ticket fees or event savings opportunities.",
+        response: randomResponse,
         type: 'acknowledgment',
         timestamp: new Date().toISOString(),
         question: userQuestion,
@@ -432,10 +528,17 @@ Respond as Tru in a natural, conversational way using their real tracked event d
       };
     }
     
-    // Handle greetings
+    // Handle greetings with more enthusiasm
     if (this.isGreeting(question)) {
+      const greetingResponses = [
+        `Hey there! 👋 I'm Tru, your ticket fee detective! I see you've tracked ${eventCount} events so far - that's awesome! What would you like to know about your ticket purchases?`,
+        `Hi! 🎉 So excited to help you save money on tickets! With ${eventCount} events in your history, we've got some great data to work with. What's on your mind?`,
+        `Hello! 🎯 I'm Tru and I LOVE helping people understand ticket fees! You've tracked ${eventCount} events - let's dive into your savings opportunities!`
+      ];
+      const randomGreeting = greetingResponses[Math.floor(Math.random() * greetingResponses.length)];
+      
       return {
-        response: `Hi there! I'm Tru, and I'm here to help you save money on ticket fees. You've tracked ${eventCount} events so far. What would you like to know?`,
+        response: randomGreeting,
         type: 'greeting',
         timestamp: new Date().toISOString(),
         question: userQuestion,
@@ -446,42 +549,112 @@ Respond as Tru in a natural, conversational way using their real tracked event d
       };
     }
     
-    let response = "I'm here to help you understand your event ticket fees! ";
+    // Build more detailed and engaging responses based on their data
+    let response = "Hey! I'm so excited to help you with your ticket questions! 🎫 ";
     
-    if (question.includes('fee') && (question.includes('high') || question.includes('pattern'))) {
-      if (eventCount > 0) {
-        response += `Based on your ${eventCount} tracked events, your average fee is ${averageFeePercentage?.toFixed(1) || 'unknown'}%. `;
-        response += `TruFare tracks your exact fee breakdown for each event ticket. `;
-        if (averageFeePercentage > 20) {
-          response += "That's on the higher side - consider checking SeatGeek or StubHub for better deals.";
+    // Provide context about their data
+    if (eventCount > 0) {
+      response += `Looking at your ${eventCount} tracked events, you've discovered $${totalFeesRevealed.toFixed(2)} in hidden fees! `;
+      
+      if (averageFeePercentage) {
+        const avgFee = averageFeePercentage.toFixed(1);
+        response += `Your average fee rate is ${avgFee}% - `;
+        
+        if (averageFeePercentage < 15) {
+          response += "that's actually really good! You're doing great at finding low-fee options! 🎉 ";
+        } else if (averageFeePercentage < 22) {
+          response += "that's pretty typical for event tickets, but I bet we can help you do even better! 💪 ";
         } else {
-          response += "That's actually pretty reasonable for event ticket fees!";
+          response += "that's on the higher side, but don't worry - I have some strategies to help you save more! 🎯 ";
+        }
+      }
+    } else {
+      response += "I can't wait to help you start tracking and saving on ticket fees! Once you track some events, I'll have amazing insights for you! 🚀 ";
+    }
+    
+    // Provide specific responses based on question content
+    if (question.includes('fee') && (question.includes('high') || question.includes('pattern') || question.includes('why'))) {
+      if (eventCount > 2) {
+        // Get some specific platform insights
+        const platforms = [...new Set(userEvents?.map(e => e.source_platform) || [])];
+        const platformCount = platforms.length;
+        
+        response += `\n\nFrom your ticket history, I can see you've used ${platformCount} different platform${platformCount > 1 ? 's' : ''}: ${platforms.join(', ')}. `;
+        
+        if (averageFeePercentage > 20) {
+          response += "The higher fees you're seeing are pretty common, especially for popular events. Here's what I'd suggest: try comparing prices across platforms before buying, and consider SeatGeek - they often have lower fees! 💡";
+        } else {
+          response += "Your fee rates are actually pretty reasonable! You're already making smart choices! 🌟";
         }
       } else {
-        response += "Once you start tracking events, I can analyze your fee patterns in detail!";
+        response += "Once you track a few more events, I'll be able to give you detailed patterns and personalized recommendations! Keep using TruFare on your ticket purchases! 📈";
       }
-    } else if (question.includes('platform') || question.includes('site')) {
-      response += "From your history, I'd recommend comparing prices across SeatGeek, Ticketmaster, and StubHub. ";
-      response += "SeatGeek often has lower fees, while Ticketmaster sometimes has exclusive access to certain events.";
-    } else if (question.includes('save') || question.includes('money')) {
-      response += `You've tracked ${eventCount} events so far with detailed fee breakdowns. `;
-      response += "To save more, try checking multiple platforms, avoid peak buying times, and consider events with lower demand.";
-    } else if (question.includes('track') || question.includes('data')) {
-      response += `TruFare tracks detailed fee data for all your event tickets. `;
-      response += `You currently have ${eventCount} events tracked with complete fee breakdowns.`;
-    } else {
-      response += `You've tracked ${eventCount} events with detailed fee analysis. `;
-      response += "Ask me about your fee patterns, platform recommendations, or savings opportunities!";
+    } 
+    else if (question.includes('platform') || question.includes('site') || question.includes('recommend')) {
+      if (eventCount > 0) {
+        const platforms = userEvents?.map(e => e.source_platform) || [];
+        const platformCounts = {};
+        platforms.forEach(p => platformCounts[p] = (platformCounts[p] || 0) + 1);
+        const mostUsed = Object.entries(platformCounts).sort(([,a], [,b]) => b - a)[0];
+        
+        if (mostUsed) {
+          response += `\n\nI notice you've used ${mostUsed[0]} the most (${mostUsed[1]} time${mostUsed[1] > 1 ? 's' : ''})! `;
+        }
+        
+        response += "Based on general patterns, here's my platform advice: SeatGeek often has the lowest fees, Ticketmaster has exclusive access to many events but higher fees, and StubHub is great for resale tickets. Always compare before you buy! 🎯";
+      } else {
+        response += "I'd love to give you personalized platform recommendations! Start tracking some events and I'll analyze which platforms work best for your ticket buying style! 🔍";
+      }
+    }
+    else if (question.includes('save') || question.includes('money') || question.includes('tip')) {
+      response += `\n\n💰 Here are my favorite money-saving tips:\n`;
+      response += `• Compare platforms - fees can vary by 5-10%!\n`;
+      response += `• Avoid peak buying times (right when tickets go on sale)\n`;
+      response += `• Consider slightly less popular sections for better deals\n`;
+      response += `• Set up price alerts if the platform offers them\n`;
+      
+      if (eventCount > 0) {
+        response += `\nBased on your ${eventCount} tracked events, you're already on the right track! Keep using TruFare to spot fee patterns! 📊`;
+      }
+    }
+    else if (question.includes('good deal') || question.includes('worth it') || question.includes('expensive')) {
+      if (eventCount > 0 && averageFeePercentage) {
+        const avgFee = averageFeePercentage.toFixed(1);
+        response += `\n\nGreat question! Looking at your history, your average fee is ${avgFee}%. Generally, anything under 15% is a great deal, 15-25% is typical, and over 25% is getting pricey. `;
+        
+        // Find their best and worst deals
+        const eventsWithFees = userEvents?.filter(e => e.base_price && e.total_price) || [];
+        if (eventsWithFees.length > 0) {
+          const feePercentages = eventsWithFees.map(e => ((e.total_price - e.base_price) / e.base_price) * 100);
+          const bestFee = Math.min(...feePercentages);
+          const worstFee = Math.max(...feePercentages);
+          
+          response += `Your best deal was ${bestFee.toFixed(1)}% fees and your highest was ${worstFee.toFixed(1)}% - quite a range! 📈`;
+        }
+      } else {
+        response += "\n\nI'd love to help you evaluate deals! Track a few more events and I'll be able to tell you exactly what constitutes a good deal based on your buying patterns! 🎯";
+      }
+    }
+    else {
+      // General helpful response
+      response += `\n\nI'm here to help with any questions about ticket fees, platform comparisons, or savings strategies! `;
+      
+      if (eventCount > 0) {
+        response += `With your ${eventCount} tracked events, we have great data to work with. `;
+      }
+      
+      response += `Feel free to ask me things like:\n• "Why are my fees so high?"\n• "Which platform should I use?"\n• "How can I save more money?"\n• "Is this a good deal?"\n\nI love diving into the details! 🤓✨`;
     }
     
     return {
       response: response,
-      type: 'fallback',
+      type: 'enhanced_fallback',
       timestamp: new Date().toISOString(),
       question: userQuestion,
       context: {
         eventsAnalyzed: eventCount,
-        averageFee: averageFeePercentage?.toFixed(1) || 'N/A'
+        averageFee: averageFeePercentage?.toFixed(1) || 'N/A',
+        totalFeesRevealed: totalFeesRevealed.toFixed(2)
       }
     };
   }

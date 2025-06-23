@@ -285,42 +285,48 @@ router.get('/user-insights', verifySupabaseAuth, async (req, res) => {
 // POST /api/ai/conversation - Handle natural language conversation with Tru
 router.post('/conversation', verifySupabaseAuth, async (req, res) => {
   try {
-    const { question, conversationHistory = [] } = req.body;
-    const userJWT = req.headers.authorization?.split(' ')[1];
+    console.log('[AI Conversation] Processing request for user:', req.user?.sub);
+    console.log('[AI Conversation] Question:', req.body.question);
     
-    if (!question || typeof question !== 'string' || question.trim().length === 0) {
-      return res.status(400).json({
-        success: false,
-        error: 'Question is required and must be a non-empty string'
+    const { question, conversationHistory = [] } = req.body;
+    const userId = req.user.sub || req.user.id; // Use 'sub' from JWT, fallback to 'id'
+    const userJWT = req.headers.authorization?.split(' ')[1];
+
+    if (!question || typeof question !== 'string') {
+      return res.status(400).json({ 
+        success: false, 
+        message: 'Question is required and must be a string' 
       });
     }
 
-    // Get user's event history for context
+    // Fetch user's events from database using JWT-authenticated client
+    console.log('[AI Conversation] Fetching user events for:', userId);
     const userSupabase = getSupabaseClientWithJWT(userJWT);
     const { data: userEvents, error: eventsError } = await userSupabase
       .from('events')
       .select('*')
+      .eq('user_id', userId)
       .order('created_at', { ascending: false })
-      .limit(100); // Last 100 events for conversation context
+      .limit(100);
 
     if (eventsError) {
-      console.error('Error fetching user events for conversation:', eventsError);
-      return res.status(500).json({
-        success: false,
-        error: 'Failed to fetch user event history'
-      });
+      console.error('[AI Conversation] Error fetching events:', eventsError);
+      throw eventsError;
     }
 
-    // Build comprehensive user context
+    console.log('[AI Conversation] Fetched', userEvents?.length || 0, 'events for analysis');
+
+    // Build user context
     const userContext = {
       userEvents: userEvents || [],
-      totalEvents: userEvents?.length || 0,
-      conversationHistory: conversationHistory.slice(-5) // Last 5 exchanges for context
+      totalEvents: userEvents?.length || 0
     };
 
     // Calculate user statistics
     if (userEvents && userEvents.length > 0) {
       const validEvents = userEvents.filter(event => event.base_price && event.total_price);
+      
+      console.log(`[AI Conversation] User has ${userEvents.length} total events, ${validEvents.length} with valid pricing`);
       
       if (validEvents.length > 0) {
         // Calculate average fee percentage
@@ -334,12 +340,16 @@ router.post('/conversation', verifySupabaseAuth, async (req, res) => {
           sum + (event.total_price - event.base_price), 0
         );
         
+        console.log(`[AI Conversation] Calculated context: ${validEvents.length} events, $${(userContext.totalFees/100).toFixed(2)} total fees, ${userContext.averageFeePercentage.toFixed(1)}% avg fee`);
+        
         // Platform statistics
         userContext.platformStats = {};
         validEvents.forEach(event => {
           const platform = event.source_platform;
           userContext.platformStats[platform] = (userContext.platformStats[platform] || 0) + 1;
         });
+        
+        console.log(`[AI Conversation] Platform breakdown:`, userContext.platformStats);
         
         // Recent trends (last 10 events vs previous 10)
         if (validEvents.length >= 10) {
@@ -359,12 +369,41 @@ router.post('/conversation', verifySupabaseAuth, async (req, res) => {
             previousAverage: previousAvg,
             improving: recentAvg < previousAvg
           };
+          
+          console.log(`[AI Conversation] Trend analysis: Recent ${recentAvg.toFixed(1)}% vs Previous ${previousAvg.toFixed(1)}%`);
         }
+        
+        // Log some sample events for debugging
+        console.log(`[AI Conversation] Sample recent events:`, validEvents.slice(0, 3).map(e => ({
+          title: e.event_title,
+          platform: e.source_platform,
+          basePrice: e.base_price,
+          totalPrice: e.total_price,
+          fees: e.total_price - e.base_price
+        })));
       }
     }
 
     // Get AI response
-    const aiResponse = await aiService.handleConversation(question.trim(), userContext);
+    console.log(`[AI Conversation] Final context being passed to AI:`, {
+      totalEvents: userContext.totalEvents,
+      totalFeesInCents: userContext.totalFees,
+      totalFeesInDollars: userContext.totalFees ? (userContext.totalFees/100).toFixed(2) : 'N/A',
+      averageFeePercentage: userContext.averageFeePercentage?.toFixed(1) || 'N/A',
+      platformCount: Object.keys(userContext.platformStats || {}).length,
+      question: question.trim(),
+      sampleEvent: userContext.userEvents?.[0] ? {
+        title: userContext.userEvents[0].event_title,
+        platform: userContext.userEvents[0].source_platform,
+        originalPrice: userContext.userEvents[0].original_price,
+        totalPrice: userContext.userEvents[0].total_price
+      } : 'No events'
+    });
+    
+    const aiResponse = await aiService.handleConversation(question.trim(), {
+      ...userContext,
+      conversationHistory: conversationHistory // Pass conversation history for better context
+    });
     
     // Store conversation in database (optional - for future conversation history)
     // This could be implemented later if we want persistent conversation history
@@ -390,7 +429,7 @@ router.post('/conversation', verifySupabaseAuth, async (req, res) => {
     });
 
   } catch (error) {
-    console.error('Error in AI conversation:', error);
+    console.error('[AI Conversation] Error processing conversation:', error.message);
     res.status(500).json({
       success: false,
       error: 'Failed to process conversation',

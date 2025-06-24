@@ -426,6 +426,12 @@ function createFloatingButton() {
     </div>
   `;
   
+  // ✅ WCAG 2.1 AA Accessibility enhancements
+  button.setAttribute('role', 'button');
+  button.setAttribute('aria-label', 'TruFare fee extraction button');
+  button.setAttribute('aria-describedby', 'trufare-button-description');
+  button.setAttribute('tabindex', '0');
+  
   // Enhanced styling with TruFare brand colors and animations
   button.style.cssText = `
     position: fixed;
@@ -444,7 +450,23 @@ function createFloatingButton() {
     transition: all 0.4s cubic-bezier(0.68, -0.55, 0.265, 1.55);
     border: 2px solid rgba(255, 255, 255, 0.8);
     animation: trufareBreathe 3s ease-in-out infinite;
+    outline: none;
   `;
+  
+  // ✅ Add hidden description for screen readers
+  if (!document.getElementById('trufare-button-description')) {
+    const description = document.createElement('div');
+    description.id = 'trufare-button-description';
+    description.style.cssText = `
+      position: absolute;
+      left: -10000px;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+    `;
+    description.textContent = 'Click to extract and analyze ticket fees on this page';
+    document.body.appendChild(description);
+  }
   
   // Check initial page state and set button accordingly
   updateButtonAvailability();
@@ -519,17 +541,33 @@ function createFloatingButton() {
         0%, 100% { transform: scale(1); }
         50% { transform: scale(1.1); }
       }
+      
+      /* ✅ WCAG 2.1 AA Focus indicators for accessibility */
+      #trufare-floating-button:focus {
+        box-shadow: 0 0 0 3px #9C39FF, 0 0 0 6px rgba(156, 57, 255, 0.3), 0 4px 16px rgba(250, 227, 85, 0.4) !important;
+        transform: scale(1.05) !important;
+        animation: trufareFocusPulse 2s ease-in-out infinite !important;
+      }
+      
+      #trufare-floating-button:focus-visible {
+        box-shadow: 0 0 0 3px #9C39FF, 0 0 0 6px rgba(156, 57, 255, 0.5), 0 4px 16px rgba(250, 227, 85, 0.6) !important;
+      }
+      
+      @keyframes trufareFocusPulse {
+        0%, 100% { box-shadow: 0 0 0 3px #9C39FF, 0 0 0 6px rgba(156, 57, 255, 0.3), 0 4px 16px rgba(250, 227, 85, 0.4); }
+        50% { box-shadow: 0 0 0 4px #9C39FF, 0 0 0 8px rgba(156, 57, 255, 0.5), 0 6px 20px rgba(250, 227, 85, 0.6); }
+      }
     `;
     document.head.appendChild(styleSheet);
   }
 
-  // Enhanced click handler with smart availability checking
-  button.addEventListener('click', (event) => {
-    console.log("Enhanced floating button clicked!");
+  // ✅ Enhanced click handler with smart availability checking
+  const handleActivation = (event) => {
+    console.log("Enhanced floating button activated!");
     
     // Check if extraction is possible on current page
     if (!isExtractionAvailable()) {
-      console.log("Extraction not available on current page, preventing click");
+      console.log("Extraction not available on current page, preventing activation");
       event.preventDefault();
       event.stopPropagation();
       
@@ -553,6 +591,22 @@ function createFloatingButton() {
     
     // Trigger price extraction
     attemptPriceExtraction();
+  };
+
+  // Click event handler
+  button.addEventListener('click', handleActivation);
+  
+  // ✅ Keyboard event handler for accessibility
+  button.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      handleActivation(event);
+    }
+    
+    if (event.key === 'Escape') {
+      button.blur();
+      hideButtonTooltip();
+    }
   });
 
   // Enhanced hover animations

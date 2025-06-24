@@ -262,10 +262,14 @@ router.get('/status', verifySupabaseAuth, (req, res) => {
   console.log('GET /api/auth/status received for user:', req.user.sub);
   // If verifySupabaseAuth passes, the user is authenticated with a valid Supabase JWT.
   res.status(200).json({ 
+    success: true,
     message: 'User is authenticated.', 
-    isAuthenticated: true, 
-    userId: req.user.sub, 
-    email: req.user.email 
+    data: {
+      isAuthenticated: true, 
+      userId: req.user.sub, 
+      email: req.user.email 
+    },
+    timestamp: new Date().toISOString()
   });
 });
 

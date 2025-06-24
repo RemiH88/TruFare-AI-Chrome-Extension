@@ -11,13 +11,21 @@ const verifySupabaseAuth = async (req, res, next) => {
   const authHeader = req.headers.authorization;
 
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    return res.status(401).json({ message: 'Authentication token required.' });
+    return res.status(401).json({ 
+      success: false,
+      message: 'Authentication token required.',
+      timestamp: new Date().toISOString()
+    });
   }
 
   const token = authHeader.split(' ')[1];
 
   if (!token) {
-    return res.status(401).json({ message: 'Malformed token.' });
+    return res.status(401).json({ 
+      success: false,
+      message: 'Malformed token.',
+      timestamp: new Date().toISOString()
+    });
   }
 
   try {
@@ -25,7 +33,11 @@ const verifySupabaseAuth = async (req, res, next) => {
     const jwtSecret = process.env.SUPABASE_JWT_SECRET;
     if (!jwtSecret) {
       console.error('SUPABASE_JWT_SECRET is not set in environment variables.');
-      return res.status(500).json({ message: 'Server configuration error.' });
+      return res.status(500).json({ 
+        success: false,
+        message: 'Server configuration error.',
+        timestamp: new Date().toISOString()
+      });
     }
 
     const decoded = jwt.verify(token, jwtSecret);
@@ -40,12 +52,24 @@ const verifySupabaseAuth = async (req, res, next) => {
   } catch (error) {
     console.error('JWT verification error:', error.message);
     if (error.name === 'TokenExpiredError') {
-      return res.status(401).json({ message: 'Token expired.' });
+      return res.status(401).json({ 
+        success: false,
+        message: 'Token expired.',
+        timestamp: new Date().toISOString()
+      });
     }
     if (error.name === 'JsonWebTokenError') {
-      return res.status(403).json({ message: 'Invalid token.' });
+      return res.status(401).json({ 
+        success: false,
+        message: 'Invalid token.',
+        timestamp: new Date().toISOString()
+      });
     }
-    return res.status(500).json({ message: 'Failed to authenticate token.' });
+    return res.status(500).json({ 
+      success: false,
+      message: 'Failed to authenticate token.',
+      timestamp: new Date().toISOString()
+    });
   }
 };
 

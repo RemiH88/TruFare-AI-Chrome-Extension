@@ -1,7 +1,5 @@
-[build]
-# Build from the backend directory
-buildCommand = "cd backend && npm ci"
-
 [deploy]
 # Deploy the backend service
-startCommand = "cd backend && npm start" 
+# Use the root package.json start script
+startCommand = "npm start"
+watchPatterns = ["backend/**"] 

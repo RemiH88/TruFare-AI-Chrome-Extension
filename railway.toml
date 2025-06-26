@@ -1,10 +1,7 @@
 [build]
-# Build command - not needed for Node.js apps
-buildCommand = ""
+# Build from the backend directory
+buildCommand = "cd backend && npm ci"
 
 [deploy]
-# Deployment configuration
-workingDirectory = "backend"
-startCommand = "npm start"
-restartPolicyType = "ON_FAILURE"
-restartPolicyMaxRetries = 10 
+# Deploy the backend service
+startCommand = "cd backend && npm start" 

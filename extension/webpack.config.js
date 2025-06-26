@@ -1,4 +1,8 @@
 const path = require('path');
+const webpack = require('webpack');
+
+// Load environment variables from .env file
+require('dotenv').config();
 
 module.exports = {
   mode: 'development', // or 'production'
@@ -36,5 +40,12 @@ module.exports = {
       }
     ]
   },
+  plugins: [
+    new webpack.DefinePlugin({
+      'process.env.SUPABASE_URL': JSON.stringify(process.env.SUPABASE_URL),
+      'process.env.SUPABASE_ANON_KEY': JSON.stringify(process.env.SUPABASE_ANON_KEY),
+      'process.env.BACKEND_URL': JSON.stringify(process.env.BACKEND_URL || 'http://localhost:3000')
+    })
+  ],
   devtool: 'cheap-module-source-map' // For easier debugging
 }; 

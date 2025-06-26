@@ -1,6 +1,9 @@
 # Ignore environment variables file for the backend
 backend/.env
 
+# Ignore environment variables file for the extension
+extension/.env
+
 # Ignore Node.js modules folder for the backend
 backend/node_modules/
 

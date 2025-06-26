@@ -8,6 +8,8 @@ const router = express.Router();
 const verifySupabaseAuth = require('../middleware/verifySupabaseAuth');
 const { supabaseAdmin } = require('../config/supabase'); // Use admin client for server-side operations
 const jwt = require('jsonwebtoken');
+const { getSupabaseClientWithJWT } = require('../config/supabase');
+const emailService = require('../services/emailService');
 
 // POST /api/auth/session - Verify Supabase session and ensure user profile exists
 // This endpoint expects ONLY Supabase JWTs, not Google access tokens
@@ -280,6 +282,47 @@ router.post('/google-token', (req, res) => {
     message: 'This endpoint is deprecated. Please use /api/auth/chrome-extension instead.',
     deprecated: true
   });
+});
+
+// Test email endpoint (for testing SendGrid setup)
+router.post('/test-email', async (req, res) => {
+  try {
+    const { email } = req.body;
+    
+    if (!email) {
+      return res.status(400).json({
+        success: false,
+        message: 'Email address is required',
+        timestamp: new Date().toISOString()
+      });
+    }
+
+    console.log(`📧 Testing email to: ${email}`);
+    const result = await emailService.sendTestEmail(email);
+    
+    if (result.success) {
+      res.json({
+        success: true,
+        message: 'Test email sent successfully',
+        timestamp: new Date().toISOString()
+      });
+    } else {
+      res.status(500).json({
+        success: false,
+        message: 'Failed to send test email',
+        error: result.error,
+        timestamp: new Date().toISOString()
+      });
+    }
+  } catch (error) {
+    console.error('❌ Test email endpoint error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Internal server error',
+      error: error.message,
+      timestamp: new Date().toISOString()
+    });
+  }
 });
 
 module.exports = router; 

@@ -13,6 +13,7 @@
   "license": "ISC",
   "dependencies": {
     "@anthropic-ai/sdk": "^0.52.0",
+    "@sendgrid/mail": "^8.1.5",
     "@supabase/supabase-js": "^2.49.4",
     "axios": "^1.9.0",
     "cors": "^2.8.5",

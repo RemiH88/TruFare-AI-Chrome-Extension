@@ -1671,13 +1671,51 @@ All untrack functionality working perfectly with professional UI appearance.**
 **Phase 10: V1 Deployment
 Goal: Package and deploy a stable V1 of the extension.
 
+## 🚨 **PREREQUISITES - SETUP REQUIRED BEFORE IMPLEMENTATION**
+
+SendGrid Setup - COMPLETE
+✅ Account created with 60-day trial (100 emails/day)
+✅ Domain authentication for trufare.ai verified
+✅ API key generated and stored in .env
+✅ DNS records configured in NameCheap
+
+### **🚂 Railway Account Setup (Required for Action 1.2)**
+**What:** Production hosting platform for backend deployment
+**Status:** ✅ COMPLETE
+**Action Required:**
+- [x] Create Railway account at https://railway.app/ ✅
+- [x] Sign up with GitHub account (for repository integration) ✅
+- [x] Verify $5 free credits available (sufficient for production hosting) ✅
+- [x] Connect TruFare repository for deployment ✅
+
+**Summary:** Successfully created Railway account with GitHub integration. TruFare-AI-Chrome-Extension repository connected to Railway project "satisfied-luck". $5 free credits available for 30 days. Ready for backend deployment and environment variable configuration.
+
+### **✅ Environment Verification**
+**Current Status:** ✅ READY
+- ✅ Supabase: Fully configured (URL, keys, JWT secret)
+- ✅ SeatGeek API: Client credentials configured
+- ✅ Ticketmaster API: Consumer credentials configured
+- ✅ Anthropic Claude: API key configured
+- ✅ Production Mode: NODE_ENV=production
+
+---
+
+## 🛠️ **IMPLEMENTATION ACTIONS (After Prerequisites Complete)**
+
 1. Extension Packaging, Backend Deployment, Environment Vars for Prod.
 
 a. Action 1.1 (Secure Frontend Keys): Implement build-time injection for frontend Supabase credentials (SUPABASE_URL, SUPABASE_ANON_KEY) using Webpack (e.g., DefinePlugin or dotenv-webpack). Remove hardcoded keys from source files like popup.js. Ensure production keys are managed securely via environment variables (e.g., in deployment environment or a .env file excluded from version control) and not committed to the repository.
 
-Status: To Do
+Status: ✅ COMPLETE
+Summary: Successfully implemented webpack DefinePlugin for secure environment variable injection. Removed hardcoded Supabase credentials from supabaseClient.js, created extension/.env with proper variables, added .gitignore protection, and rebuilt extension. Environment variables confirmed properly injected at build time.
 
-b. Action 1.2 (Packaging & Deployment): Finalize packaging of the extension for the target store/distribution. Ensure all manifest permissions adhere to the principle of least privilege. Deploy the backend API to the production environment. Configure all necessary production environment variables for both frontend build and backend runtime.
+b. Action 1.2 (Packaging & Deployment): Finalize packaging of the extension for the target store/distribution. Ensure all manifest permissions adhere to the principle of least privilege. Deploy the backend API to **Railway** production hosting (chosen over Vercel to avoid conflicts with landing page site). Configure all necessary production environment variables for both frontend build and backend runtime.
+
+**📦 Railway Deployment Strategy:**
+- **Platform Choice**: Railway (best balance of features, cost, reliability for Node.js APIs)
+- **Benefits**: No sleep issues, $5/month free credits, Git-based deployment, no landing page conflicts
+- **Process**: Git repository → Railway deployment → Production URL → Extension update
+- **Environment**: Copy all .env variables to Railway dashboard for production configuration
 
 Status: To Do
 
@@ -1688,6 +1726,13 @@ c. Action 1.3 (Welcome Email System Implementation): Implement SendGrid-based we
 - **Trigger Location**: `backend/routes/authRoutes.js` - `/api/auth/chrome-extension` endpoint
 - **Trigger Condition**: When new user is created (not existing users logging in)
 - **Vivid Seats Education**: Include user guidance about toggle settings for maximum transparency
+
+**🔧 Implementation Plan:**
+- [ ] **Step 1**: Create `backend/services/emailService.js` with SendGrid integration
+- [ ] **Step 2**: Design 3-email progressive series (Day 0, Day 3, Day 7)
+- [ ] **Step 3**: Add SendGrid credentials to `.env` file
+- [ ] **Step 4**: Integrate email trigger into auth route for new users
+- [ ] **Step 5**: Test email delivery and formatting
 
 **Implementation Steps:**
 1. Create `backend/services/emailService.js` module with SendGrid integration
@@ -1839,7 +1884,8 @@ if (!existingUser) {
 **Cost**: Free tier (100 emails/day) → $19.95/month for 50K emails when scaling
 **Reference**: See `welcome-email-implementation.md` for complete technical details
 
-Status: To Do (Implement after Phase 9 completion, before Google Web Store submission)
+Status: Partially Complete - SendGrid Account Setup ✅ DONE
+Summary: Successfully completed SendGrid account setup with domain authentication for trufare.ai. Generated API key (SG.lOm-GeFYT1qSdTvGugb70g...), configured 4 DNS records in NameCheap (3 CNAME + 1 TXT), selected 60-day free trial (100 emails/day), and added environment variables to backend/.env. Ready for email service implementation and Railway deployment.
 
 **🚀 BREAKTHROUGH DISCOVERY: The "VividSeats Strategy" - Universal Fee Transparency Framework**
 
@@ -1983,7 +2029,39 @@ This discovery transforms TruFare from a "nice-to-have" tool into an **essential
 
 **Note**: Welcome email system enhances onboarding experience and should be tested as part of first-use experience validation.
 
-Status: To Do
+Status: **WAITING FOR PREREQUISITES** - SendGrid and Railway account setup required
+
+## 🎯 **PHASE 10 EXECUTION PLAN (When Prerequisites Complete)**
+
+### **📧 STEP 1: SendGrid Integration (20 minutes)**
+**What will be implemented:**
+- `backend/services/emailService.js` with progressive 3-email series
+- Welcome email templates with TruFare branding and platform education
+- Auth route integration for new user onboarding
+- Email delivery testing and validation
+
+### **🔐 STEP 2: Frontend Security (10 minutes)**
+**What will be implemented:**
+- Webpack environment injection for Supabase credentials
+- Remove hardcoded keys from extension source code
+- Production URL configuration for Railway backend
+
+### **🚂 STEP 3: Railway Deployment (15 minutes)**
+**What will be implemented:**
+- Backend deployment to Railway production hosting
+- Environment variable configuration on Railway platform
+- Production URL generation and testing
+- Extension update to use production backend
+
+### **📦 STEP 4: Final Packaging (10 minutes)**
+**What will be implemented:**
+- Chrome Web Store extension package preparation
+- Production build validation and testing
+- Final pre-launch validation checklist
+
+**Total Implementation Time:** ~55 minutes after prerequisites complete
+
+---
 
 **Phase 11: V1 Maintenance & Future Update Planning
 Goal: Plan for maintaining V1 and collecting feedback for V2.

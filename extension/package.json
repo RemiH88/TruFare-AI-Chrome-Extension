@@ -15,7 +15,8 @@
     "webpack-cli": "^5.1.4"
   },
   "dependencies": {
-    "@supabase/supabase-js": "^2.49.8",
-    "jsdom": "^26.1.0"
+    "@supabase/supabase-js": "^2.50.2",
+    "jsdom": "^26.1.0",
+    "node-fetch": "^2.7.0"
   }
 }

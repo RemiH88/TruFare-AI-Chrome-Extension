@@ -166,6 +166,26 @@ router.post('/chrome-extension', async (req, res) => {
       
       supabaseUser = newUser.user;
       console.log('[Chrome Extension Auth] Created new user:', supabaseUser.id);
+      
+      // 🎉 Send welcome email series for new users
+      try {
+        console.log('[Chrome Extension Auth] Sending welcome email series to new user:', user_info.email);
+        const emailResult = await emailService.sendWelcomeSeriesEmail1(user_info.email, user_info.name || 'there');
+        
+        if (emailResult.success) {
+          console.log('✅ Welcome email #1 sent successfully to:', user_info.email);
+          
+          // Schedule follow-up emails (Day 3 and Day 7) - placeholder for now
+          await emailService.scheduleFollowUpEmails(supabaseUser.id, user_info.email, user_info.name || 'there');
+          console.log('📅 Follow-up emails scheduled for new user');
+        } else {
+          console.error('❌ Failed to send welcome email:', emailResult.error);
+          // Don't fail the authentication if email fails - just log it
+        }
+      } catch (emailError) {
+        console.error('❌ Welcome email error (non-blocking):', emailError);
+        // Email failure shouldn't block user registration
+      }
     }
 
     // Step 3: Create/Update profile in our profiles table

@@ -3,7 +3,6 @@
   "name": "TruFare - Smart Ticket Fee Tracker",
   "version": "1.0.0",
   "description": "Track ticket fees across platforms and save money with AI-powered insights",
-  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAgXJxiZ1/W9GlUa0WDXuGzgAd7Jir0nVkaMJxs7qRRnDc8jrK+lNnCLmFRyG3n1uJCUmKYXYj3fPBw5XQe5xZxqg9RvntH4HO08UGJe4iWxdM4QCEOh2G/VWlfpZ4W3C3fXW0vZ2G5GUMdyIVEp69RUVd9PgMJ6zB/h+rXQQJkl+tNgHWBsgCmjcRSYsnM+NfCj3O8zJW0hHwDDQC50fFznEFKDMmWpMm1RlRrKoN/uaC+cmvRyjf8I3UpVrBMrBqFDnGVEslMz7n1nkC5LW5J5qJgYVu5s+EwEZOY+SObDnNDXRxbBVU8kKs4epGtBEPY8/fTcTzEG/y9YkjxYjvzQIDAQAB",
   "permissions": [
     "scripting",
     "activeTab",

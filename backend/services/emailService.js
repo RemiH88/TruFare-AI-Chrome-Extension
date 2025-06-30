@@ -18,12 +18,12 @@ class EmailService {
     const subject = 'Welcome to TruFare - Your Fee Transparency Starts Now! 🎯';
     
     const htmlContent = `
-      <!DOCTYPE html>
-      <html>
-      <head>
-        <meta charset="utf-8">
+    <!DOCTYPE html>
+    <html>
+    <head>
+      <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>Welcome to TruFare</title>
+      <title>Welcome to TruFare</title>
         <style>
           /* Modern Email Styling for Desktop */
           body { 
@@ -221,7 +221,7 @@ class EmailService {
           <div class="header">
             <div class="logo">TruFare</div>
             <p class="tagline">Revealing Hidden Ticket Fees</p>
-          </div>
+        </div>
 
           <div class="content">
             <h1 class="greeting">Hi ${userName}! <span class="emoji">👋</span></h1>
@@ -234,13 +234,13 @@ class EmailService {
               <ul class="step-list">
                 <li><span class="emoji">✅</span> Ticket checkout pages (with prices shown)</li>
                 <li><span class="emoji">✅</span> Before completing your purchase</li>
-              </ul>
-            </div>
+            </ul>
+          </div>
 
             <div class="warning-card">
               <div class="warning-title"><span class="emoji">❌</span> Important</div>
               <p style="margin: 0;"><strong>Don't click on search or browse pages</strong> - TruFare works best on checkout pages with ticket prices!</p>
-            </div>
+          </div>
 
             <div class="example-card">
               <div class="example-title"><span class="emoji">💡</span> What Happens</div>
@@ -249,20 +249,20 @@ class EmailService {
 
             <div style="text-align: center;">
               <a href="https://www.trufare.ai/faq" class="faq-link">View FAQ & Get Started</a>
-            </div>
+          </div>
 
             <div class="closing">
               <p style="margin: 0; font-size: 16px; color: #4a4a4a;"><span class="emoji">🎪</span> <strong>Ready to try?</strong> Find a ticket checkout page and look for our button!</p>
               <p style="margin: 16px 0 0 0; color: #4a4a4a;">More platform tips coming your way soon!</p>
               <p class="signature">- The TruFare Team</p>
-            </div>
           </div>
+        </div>
 
           <div class="footer">
             <p style="margin: 0;">Questions? Just reply to this email.<br>We're here to help you discover hidden fees! 💰</p>
           </div>
-        </div>
-      </body>
+      </div>
+    </body>
       </html>
     `;
 
@@ -305,12 +305,12 @@ Questions? Just reply to this email.
     const subject = 'TruFare Platform Guide - SeatGeek, Vivid Seats & More 🎵';
     
     const htmlContent = `
-      <!DOCTYPE html>
-      <html>
-      <head>
-        <meta charset="utf-8">
+    <!DOCTYPE html>
+    <html>
+    <head>
+      <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>TruFare Platform Guide</title>
+      <title>TruFare Platform Guide</title>
         <style>
           /* Modern Email Styling for Desktop */
           body { 
@@ -543,7 +543,7 @@ Questions? Just reply to this email.
           <div class="header">
             <div class="logo">TruFare</div>
             <p class="tagline">Platform Mastery Guide</p>
-          </div>
+        </div>
 
           <div class="content">
             <h1 class="greeting">Hi ${userName}! <span class="emoji">🎵</span></h1>
@@ -569,8 +569,8 @@ Questions? Just reply to this email.
                   <span class="platform-name">Vivid Seats:</span>
                   <span class="platform-desc">Checkout pages (we reveal their hidden "all-in pricing" fees!)</span>
                 </li>
-              </ul>
-            </div>
+            </ul>
+          </div>
 
             <div class="vivid-special">
               <div class="special-title"><span class="emoji">🕵️</span> Vivid Seats Transparency Hack!</div>
@@ -582,10 +582,10 @@ Questions? Just reply to this email.
                 
                 <div class="hack-title"><span class="emoji">💡</span> TruFare's Solution:</div>
                 <p class="hack-text">We work at the checkout page to reveal the COMPLETE fee breakdown they're hiding. No more mystery fees!</p>
-              </div>
-              
+          </div>
+
               <p style="margin: 20px 0 0 0; font-weight: 600; text-align: center;"><strong>Pro Tip:</strong> For maximum transparency, try toggling that setting on event pages, then use TruFare at checkout to see what they're REALLY charging you!</p>
-            </div>
+          </div>
 
             <div class="success-card">
               <div class="success-title"><span class="emoji">🎯</span> Success Example</div>
@@ -594,7 +594,7 @@ Questions? Just reply to this email.
 
             <div style="text-align: center;">
               <a href="https://www.trufare.ai/faq" class="faq-link">View FAQ & Platform Guide</a>
-            </div>
+          </div>
 
             <div class="closing">
               <p style="margin: 0; color: #4a4a4a;"><span class="emoji">🤔</span> <strong>Questions?</strong> Check our FAQ or reply to this email.</p>
@@ -605,9 +605,9 @@ Questions? Just reply to this email.
 
           <div class="footer">
             <p style="margin: 0;">Next week: Meet "Ask Tru" - your AI ticket assistant! 🤖</p>
-          </div>
         </div>
-      </body>
+      </div>
+    </body>
       </html>
     `;
 
@@ -659,10 +659,10 @@ Next week: Meet "Ask Tru" - your AI ticket assistant! 🤖
     const subject = 'Meet "Ask Tru" - Your AI Ticket Assistant 🤖';
     
     const htmlContent = `
-      <!DOCTYPE html>
-      <html>
-      <head>
-        <meta charset="utf-8">
+    <!DOCTYPE html>
+    <html>
+    <head>
+      <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
         <title>Meet Ask Tru - TruFare AI</title>
         <style>
@@ -877,7 +877,7 @@ Next week: Meet "Ask Tru" - your AI ticket assistant! 🤖
           <div class="header">
             <div class="logo">TruFare</div>
             <p class="tagline">AI-Powered Insights</p>
-          </div>
+        </div>
 
           <div class="content">
             <h1 class="greeting">Hi ${userName}! <span class="emoji">🤖</span></h1>
@@ -892,8 +892,8 @@ Next week: Meet "Ask Tru" - your AI ticket assistant! 🤖
                 <li><span class="emoji">📊</span> "Explain my fee patterns"</li>
                 <li><span class="emoji">💰</span> "Is this a good deal?"</li>
                 <li><span class="emoji">💡</span> "How can I save more money?"</li>
-              </ul>
-            </div>
+            </ul>
+          </div>
 
             <div class="notifications-card">
               <h3 class="card-title"><span class="emoji">🔔</span> Smart Notifications</h3>
@@ -902,8 +902,8 @@ Next week: Meet "Ask Tru" - your AI ticket assistant! 🤖
                 <li><span class="emoji">📉</span> Price drops → Instant alerts</li>
                 <li><span class="emoji">🌙</span> Quiet hours: 10PM-8AM</li>
                 <li><span class="emoji">🎯</span> Daily limit: 5 notifications (no spam!)</li>
-              </ul>
-            </div>
+            </ul>
+          </div>
 
             <div class="customize-card">
               <div class="customize-title"><span class="emoji">⚙️</span> Customize Your Experience</div>
@@ -912,7 +912,7 @@ Next week: Meet "Ask Tru" - your AI ticket assistant! 🤖
 
             <div style="text-align: center;">
               <a href="https://www.trufare.ai/faq" class="faq-link">View FAQ & AI Guide</a>
-            </div>
+          </div>
 
             <div class="closing">
               <p style="margin: 0; color: #4a4a4a;"><span class="emoji">🎯</span> <strong>Need help?</strong> Visit our FAQ or reply anytime.</p>
@@ -923,9 +923,9 @@ Next week: Meet "Ask Tru" - your AI ticket assistant! 🤖
 
           <div class="footer">
             <p style="margin: 0;">You're all set! Start tracking fees and saving money! 🎉</p>
-          </div>
         </div>
-      </body>
+      </div>
+    </body>
       </html>
     `;
 

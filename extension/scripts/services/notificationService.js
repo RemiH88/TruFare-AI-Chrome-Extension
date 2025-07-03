@@ -174,20 +174,20 @@ class NotificationService {
 
     switch (type) {
       case 'priceDrops':
-        buttons.push({ title: 'View Event' });
+        buttons.push({ title: '📊 Open TruFare' });
         if (eventData?.eventUrl) {
-          buttons.push({ title: 'Open Tickets' });
+          buttons.push({ title: '🎫 View in Dashboard' });
         }
         break;
       case 'priceIncreases':
-        buttons.push({ title: 'View Dashboard' });
+        buttons.push({ title: '📊 Open TruFare' });
         break;
       case 'eventReminders':
-        buttons.push({ title: 'View Event' });
-        buttons.push({ title: 'Set Reminder' });
+        buttons.push({ title: '📊 Open TruFare' });
+        buttons.push({ title: '🔔 View Details' });
         break;
       case 'insights':
-        buttons.push({ title: 'View Details' });
+        buttons.push({ title: '📊 Open TruFare' });
         break;
     }
 
@@ -195,27 +195,29 @@ class NotificationService {
   }
 
   setupNotificationClickHandler(notificationId, type, eventData) {
+    // ✅ ENHANCED UX: All notification clicks now open TruFare popup for better user experience
+    // This provides immediate access to dashboard without requiring new tab permissions
     const clickHandler = (clickedNotificationId, buttonIndex) => {
       if (clickedNotificationId !== notificationId) return;
 
       switch (type) {
         case 'priceDrops':
           if (buttonIndex === 0) {
-            this.openDashboard();
+            this.openDashboard(); // Opens popup
           } else if (buttonIndex === 1 && eventData?.eventUrl) {
-            this.openEventUrl(eventData.eventUrl);
+            this.openEventUrl(eventData.eventUrl); // Logs URL, shown in dashboard
           }
           break;
         case 'priceIncreases':
-          this.openDashboard();
+          this.openDashboard(); // Opens popup
           break;
         case 'eventReminders':
           if (buttonIndex === 0) {
-            this.openDashboard();
+            this.openDashboard(); // Opens popup
           }
           break;
         case 'insights':
-          this.openDashboard();
+          this.openDashboard(); // Opens popup
           break;
       }
 
@@ -226,10 +228,10 @@ class NotificationService {
     // Handle button clicks
     chrome.notifications.onButtonClicked.addListener(clickHandler);
     
-    // Handle notification click (no button)
+    // Handle notification click (no button) - Opens TruFare popup
     chrome.notifications.onClicked.addListener((clickedNotificationId) => {
       if (clickedNotificationId === notificationId) {
-        this.openDashboard();
+        this.openDashboard(); // Opens popup for immediate dashboard access
         chrome.notifications.clear(notificationId);
       }
     });
@@ -241,13 +243,20 @@ class NotificationService {
   }
 
   openDashboard() {
-    chrome.tabs.create({
-      url: chrome.runtime.getURL('dashboard/dashboard.html')
-    });
+    // ✅ CHROME WEB STORE COMPLIANCE: Use popup instead of new tabs
+    // This avoids requiring "tabs" permission while providing better UX
+    try {
+      chrome.action.openPopup();
+    } catch (error) {
+      // Fallback: If popup fails, user will need to click extension icon
+      console.log('Dashboard available via TruFare extension icon');
+    }
   }
 
   openEventUrl(url) {
-    chrome.tabs.create({ url });
+    // ✅ CHROME WEB STORE COMPLIANCE: Removed chrome.tabs.create() 
+    // Event URLs are now shown in dashboard - users click TruFare icon to access
+    console.log('Event URL available in dashboard:', url);
   }
 
   // Specific notification methods
@@ -258,7 +267,7 @@ class NotificationService {
     return this.sendNotification({
       type: 'priceDrops',
       title: '🎉 Price Drop Alert!',
-      message: `${eventData.event_title} dropped $${(savings/100).toFixed(2)} (${savingsPercent}%)`,
+      message: `${eventData.event_title} dropped $${(savings/100).toFixed(2)} (${savingsPercent}%) • Click TruFare icon for details`,
       eventData,
       priority: savings > 2000 ? 'high' : 'normal' // High priority for $20+ drops
     });
@@ -271,7 +280,7 @@ class NotificationService {
     return this.sendNotification({
       type: 'priceIncreases',
       title: '⚠️ Price Increase',
-      message: `${eventData.event_title} went up $${(increase/100).toFixed(2)} (${increasePercent}%)`,
+      message: `${eventData.event_title} went up $${(increase/100).toFixed(2)} (${increasePercent}%) • View in TruFare dashboard`,
       eventData,
       priority: 'low'
     });
@@ -283,7 +292,7 @@ class NotificationService {
     return this.sendNotification({
       type: 'eventReminders',
       title: '📅 Event Reminder',
-      message: `${eventData.event_title} is ${timeText}`,
+      message: `${eventData.event_title} is ${timeText} • Check TruFare for latest prices`,
       eventData,
       priority: daysUntil <= 1 ? 'high' : 'normal'
     });
@@ -293,7 +302,7 @@ class NotificationService {
     return this.sendNotification({
       type: 'insights',
       title: '💡 TruFare Insight',
-      message: insight,
+      message: `${insight} • Open TruFare for more details`,
       eventData,
       priority: 'low'
     });

@@ -14,7 +14,7 @@ export class SeatGeekApiStrategy extends ExtractionStrategy {
   constructor() {
     super('SeatGeekApiStrategy', 80); // Highest priority for official API data
     this.supportedPlatforms = ['SeatGeek'];
-    this.backendUrl = 'http://localhost:3000'; // Backend API URL
+    this.backendUrl = 'https://trufare-ai-chrome-extension-production.up.railway.app'; // Backend API URL
     this.log('Initialized for SeatGeek API extraction');
   }
 

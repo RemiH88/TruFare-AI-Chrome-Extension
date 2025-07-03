@@ -206,7 +206,7 @@ async function handleExtractionResult(message, sender, sendResponse) {
     console.log('📤 Sending event data to backend:', backendData);
 
     // Step 5: Send to backend API
-    const response = await fetch('http://localhost:3000/api/events', {
+          const response = await fetch('https://trufare-ai-chrome-extension-production.up.railway.app/api/events', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -245,7 +245,7 @@ async function handleExtractionResult(message, sender, sendResponse) {
       console.log('🔑 Using access token:', accessToken ? `${accessToken.substring(0, 20)}...` : 'null');
       console.log('📦 Event data for AI:', backendData);
       
-      const aiResponse = await fetch('http://localhost:3000/api/ai/quick-insight', {
+              const aiResponse = await fetch('https://trufare-ai-chrome-extension-production.up.railway.app/api/ai/quick-insight', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -350,7 +350,7 @@ async function handleSmartPriceCheck(message, sender, sendResponse) {
     }
     
     // Call backend smart price monitoring endpoint
-    const response = await fetch('http://localhost:3000/api/monitoring/check-prices', {
+    const response = await fetch('https://trufare-ai-chrome-extension-production.up.railway.app/api/monitoring/check-prices', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -526,7 +526,7 @@ async function performPriceCheck() {
     }
     
     // Call backend price monitoring endpoint
-    const response = await fetch('http://localhost:3000/api/monitoring/check-prices', {
+    const response = await fetch('https://trufare-ai-chrome-extension-production.up.railway.app/api/monitoring/check-prices', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

@@ -138,7 +138,7 @@ async function handleSendQuestion() {
     }
 
     // Send question to backend
-    const response = await fetch('http://localhost:3000/api/ai/conversation', {
+            const response = await fetch('https://trufare-ai-chrome-extension-production.up.railway.app/api/ai/conversation', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -460,7 +460,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     console.log('[Dashboard] Syncing session with backend using Google access token...');
     try {
-      const response = await fetch('http://localhost:3000/api/auth/chrome-extension', {
+      const response = await fetch('https://trufare-ai-chrome-extension-production.up.railway.app/api/auth/chrome-extension', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -497,7 +497,7 @@ document.addEventListener('DOMContentLoaded', () => {
     updateDashboardUI();
 
     try {
-      const response = await fetch('http://localhost:3000/api/dashboard/summary', {
+      const response = await fetch('https://trufare-ai-chrome-extension-production.up.railway.app/api/dashboard/summary', {
         method: 'GET',
         headers: {
           'Content-Type': 'application/json',
@@ -935,7 +935,7 @@ async function untrackEventAPI(eventId) {
     throw new Error('Not authenticated');
   }
   
-  const response = await fetch(`http://localhost:3000/api/events/untrack/${eventId}`, {
+        const response = await fetch(`https://trufare-ai-chrome-extension-production.up.railway.app/api/events/untrack/${eventId}`, {
     method: 'DELETE',
     headers: {
       'Authorization': `Bearer ${authStatus.accessToken}`,

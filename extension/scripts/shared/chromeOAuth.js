@@ -28,7 +28,7 @@ export class ChromeOAuthHandler {
       console.log('[ChromeOAuth] Retrieved user info from Google:', userInfo);
 
       // Step 3: Authenticate with our backend to get a proper Supabase JWT
-      const backendResponse = await fetch('http://localhost:3000/api/auth/chrome-extension', {
+      const backendResponse = await fetch('https://trufare-ai-chrome-extension-production.up.railway.app/api/auth/chrome-extension', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

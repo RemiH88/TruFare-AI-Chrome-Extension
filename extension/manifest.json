@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "TruFare - Smart Ticket Fee Tracker",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Track ticket fees across platforms and save money with AI-powered insights",
   "author": "TruFare AI, Inc.",
   "homepage_url": "https://trufare.ai",

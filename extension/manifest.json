@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "TruFare - Smart Ticket Fee Tracker",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Track ticket fees across platforms and save money with AI-powered insights",
   "author": "TruFare AI, Inc.",
   "homepage_url": "https://trufare.ai",
@@ -33,15 +33,15 @@
     "default_popup": "dashboard/dashboard.html",
     "default_title": "TruFare - Smart Ticket Fee Tracker",
     "default_icon": {
-      "16": "logos/icon16.png",
-      "48": "logos/icon48.png",
-      "128": "logos/icon128.png"
+      "16": "logos/main_logo_16.png",
+      "48": "logos/main_logo_48.png",
+      "128": "logos/main_logo_128.png"
     }
   },
   "icons": {
-    "16": "logos/icon16.png",
-    "48": "logos/icon48.png",
-    "128": "logos/icon128.png"
+    "16": "logos/main_logo_16.png",
+    "48": "logos/main_logo_48.png",
+    "128": "logos/main_logo_128.png"
   },
   "background": {
     "service_worker": "dist/background.js",

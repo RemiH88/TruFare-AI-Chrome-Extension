@@ -148,7 +148,7 @@ Goal: Integrate Google Sign-In with a strong emphasis on reliable auth state syn
 
 a. Action: Ensure correct Redirect URIs in Google Console and Supabase.
 Status: Done
-Summary: Configured Google Cloud OAuth 2.0 Client ID for a "Chrome app" using the stable extension ID `gbjbpbanoilmikeaadndomoojfghjphl`. Added the Supabase callback URL and the extension's `chromiumapp.org` URL as authorized redirect URIs. Configured the Google Auth Provider in Supabase with the Google Client ID (no client secret required for Chrome app type) and verified callback/redirect settings.
+Summary: Configured Google Cloud OAuth 2.0 Client ID for a "Chrome app" using the published extension ID `jnfmkapampikcheiomlejookdioiiegj`. Added the Supabase callback URL and the extension's `chromiumapp.org` URL as authorized redirect URIs. Configured the Google Auth Provider in Supabase with the Google Client ID (no client secret required for Chrome app type) and verified callback/redirect settings.
 Backend Authentication Logic:
 
 b. Action: Implement /backend/auth/googleAuth.js (or auth routes).

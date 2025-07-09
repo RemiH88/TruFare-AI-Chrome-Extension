@@ -43,7 +43,7 @@ This document outlines all necessary credentials and environment variables requi
     *   **Source:** Google Cloud Console (APIs & Services > Credentials).
     *   **Used In:** Frontend (extension manifest `oauth2.client_id` and `chrome.identity` flow), Supabase Google Auth Provider configuration.
     *   **Responsibility:** Developer (to set up in Google Cloud Console).
-    *   **Value:** `601836506064-93i391dcj729lhbdpqbc451i56on9vc4.apps.googleusercontent.com`
+    *   **Value:** `601836506064-lkn03j04c3elgb2lhp1podo1lg67bm4i.apps.googleusercontent.com`
     *   **Status:** Configured.
 *   **`GOOGLE_CLIENT_SECRET`**
     *   **Description:** Not required for "Chrome app" type OAuth 2.0 Client ID when using `chrome.identity`.

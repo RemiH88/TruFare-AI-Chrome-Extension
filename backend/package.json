@@ -15,7 +15,7 @@
     "@anthropic-ai/sdk": "^0.52.0",
     "@sendgrid/mail": "^8.1.5",
     "@supabase/supabase-js": "^2.49.4",
-    "axios": "^1.9.0",
+    "axios": "^1.13.6",
     "cors": "^2.8.5",
     "dotenv": "^16.5.0",
     "express": "^4.18.2",

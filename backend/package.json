@@ -14,7 +14,7 @@
   "dependencies": {
     "@anthropic-ai/sdk": "^0.52.0",
     "@sendgrid/mail": "^8.1.5",
-    "@supabase/supabase-js": "^2.49.4",
+    "@supabase/supabase-js": "^2.105.0",
     "axios": "^1.9.0",
     "cors": "^2.8.5",
     "dotenv": "^16.5.0",
